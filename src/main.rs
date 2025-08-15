@@ -28,20 +28,15 @@ fn handle_connection(mut stream: TcpStream) {
         let mut buf_reader = BufReader::new(stream_clone);
 
         loop {
-            let mut line = String::new();
-            match buf_reader.read_line(&mut line) {
-                Ok(0) => break,
-                Ok(_) => {
-                    if let Some(command) = parse_resp_command(&mut buf_reader) {
-                        if command.name == "PING" {
-                            handle_ping_command(&mut stream);
-                        }
-                        if command.name == "ECHO" {
-                            handle_echo_command(&mut stream, command);
-                        }
-                    }
+            if let Some(command) = parse_resp_command(&mut buf_reader) {
+                if command.name == "PING" {
+                    handle_ping_command(&mut stream);
                 }
-                Err(_) => break,
+                if command.name == "ECHO" {
+                    handle_echo_command(&mut stream, command);
+                }
+            } else {
+                break;
             }
         }
     });
