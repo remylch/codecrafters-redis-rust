@@ -32,21 +32,18 @@ fn handle_connection(mut stream: TcpStream) {
             match buf_reader.read_line(&mut line) {
                 Ok(0) => break,
                 Ok(_) => {
-                    if line.starts_with("*") {
-                        if let Some(command) = parse_resp_command(&mut buf_reader) {
-                            if command.name == "PING" {
-                                handle_ping_command(&mut stream);
-                            }
-                            if command.name == "ECHO" {
-                                handle_echo_command(&mut stream, command);
-                            }
+                    if let Some(command) = parse_resp_command(&mut buf_reader) {
+                        if command.name == "PING" {
+                            handle_ping_command(&mut stream);
+                        }
+                        if command.name == "ECHO" {
+                            handle_echo_command(&mut stream, command);
                         }
                     }
                 }
                 Err(_) => break,
             }
         }
-
     });
 }
 
@@ -60,7 +57,7 @@ fn parse_resp_command(buf_reader: &mut BufReader<TcpStream>) -> Option<Command> 
             return None;
         }
 
-        let mut command = Command::New(arg_nb);
+        let mut command = Command::new();
 
         for i in 0..arg_nb {
             line.clear();
@@ -98,22 +95,19 @@ fn handle_echo_command(stream: &mut TcpStream, command: Command) {
     stream.flush().unwrap();
 }
 
-
 fn handle_ping_command(stream: &mut TcpStream) {
     stream.write_all(b"+PONG\r\n").unwrap();
     stream.flush().unwrap();
 }
 
 struct Command {
-    nb_arg: usize,
     name: String,
     args: Vec<String>,
 }
 
 impl Command {
-    pub fn New(nb_args: usize) -> Command {
+    pub fn new() -> Command {
         Command {
-            nb_arg: nb_args,
             name: String::new(),
             args: Vec::new(),
         }
