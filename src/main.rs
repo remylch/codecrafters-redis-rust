@@ -78,7 +78,7 @@ fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     match store_guard.lpop(key, nb_items_to_remove) {
         Some(values) => {
             if values.len() == 1 {
-                write_stream(stream, format!("{}\r\n", values[0]));
+                write_stream(stream, format!("${}\r\n{}\r\n", values[0].len(), values[0]));
             } else {
                 write_stream(stream, format!("*{}\r\n", values.len()));
 
