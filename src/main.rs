@@ -3,16 +3,15 @@
 mod command;
 mod store;
 
+use crate::command::Command;
+use crate::store::{ArrayStoreTrait, Store, StoreTrait};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 use std::thread;
-use crate::command::Command;
-use crate::store::{ArrayStoreTrait, Store, StoreTrait};
 
 fn main() {
-
     let store = Arc::new(Mutex::new(Store::new()));
     store::start_expiry_cleanup(Arc::clone(&store));
 
@@ -58,8 +57,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     }
                     _ => {
                         let response = format!("-ERR unknown command '{}'\r\n", command.name);
-                        stream.write_all(response.as_bytes()).unwrap();
-                        stream.flush().unwrap();
+                        write_stream(&mut stream, response.to_string());
                     }
                 }
             } else {
@@ -72,16 +70,15 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
 fn handle_lrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
     if command.args.len() < 3 {
         let response = "-ERR wrong number of arguments for 'lrange' command\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
-        stream.flush().unwrap();
+        write_stream(stream, response.to_string());
         return;
     }
 
     let mut store_guard = store.lock().unwrap();
 
     let key = command.args[0].clone();
-    let start = command.args[1].parse::<u16>().unwrap();
-    let end = command.args[2].parse::<u16>().unwrap();
+    let start = command.args[1].parse::<i16>().unwrap();
+    let end = command.args[2].parse::<i16>().unwrap();
 
     let values = store_guard.lrange(key, start, end);
 
@@ -96,8 +93,7 @@ fn handle_lrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
 fn handle_rpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
     if command.args.len() < 2 {
         let response = "-ERR wrong number of arguments for 'rpush' command\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
-        stream.flush().unwrap();
+        write_stream(stream, response.to_string());
         return;
     }
 
@@ -106,41 +102,32 @@ fn handle_rpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
     let key = command.args[0].clone();
     let values = command.args[1..].to_vec();
 
-    let count =store_guard.rpush(key, values);
+    let count = store_guard.rpush(key, values);
 
     let response = format!(":{}\r\n", count);
-    stream.write_all(response.as_bytes()).unwrap();
-    stream.flush().unwrap();
+    write_stream(stream, response);
 }
 
 fn handle_get_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
     if command.args.len() == 0 {
         let response = "-ERR wrong number of arguments for 'get' command\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
-        stream.flush().unwrap();
+        write_stream(stream, response.to_string());
         return;
     }
 
     let key = command.args[0].clone();
     let mut store_guard = store.lock().unwrap();
 
-     match store_guard.get(key) {
-        None => {
-            stream.write_all("$-1\r\n".as_bytes()).unwrap();
-            stream.flush().unwrap();
-        },
-        Some(value) => {
-            let response = format!("${}\r\n{}\r\n", value.len(), value);
-            stream.write_all(response.as_bytes()).unwrap();
-            stream.flush().unwrap();
-        }}
+    match store_guard.get(key) {
+        None => write_stream(stream, "$-1\r\n".to_string()),
+        Some(value) => write_stream(stream, format!("${}\r\n{}\r\n", value.len(), value)),
+    }
 }
 
 fn handle_set_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
     if command.args.len() < 2 {
         let response = "-ERR wrong number of arguments for 'set' command\r\n";
-        stream.write_all(response.as_bytes()).unwrap();
-        stream.flush().unwrap();
+        write_stream(stream, response.to_string());
         return;
     }
 
@@ -149,8 +136,8 @@ fn handle_set_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex
     let mut expiry: Option<u64> = None;
 
     for (i, arg) in command.args.iter().enumerate().skip(2) {
-         if arg.to_uppercase() == "PX" && command.args[i + 1].parse::<u64>().is_ok() {
-                expiry = Some(command.args[i + 1].parse::<u64>().unwrap());
+        if arg.to_uppercase() == "PX" && command.args[i + 1].parse::<u64>().is_ok() {
+            expiry = Some(command.args[i + 1].parse::<u64>().unwrap());
         }
     }
 
@@ -159,22 +146,18 @@ fn handle_set_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex
     store_guard.set(key, value, expiry);
 
     let response = "+OK\r\n";
-    stream.write_all(response.as_bytes()).unwrap();
-    stream.flush().unwrap();
+    write_stream(stream, response.to_string());
 }
-
 
 fn handle_echo_command(stream: &mut TcpStream, command: Command) {
     let response = format!("+{}\r\n", command.args[0]);
-    stream.write_all(response.as_bytes()).unwrap();
-    stream.flush().unwrap();
+    write_stream(stream, response);
 }
 
 fn handle_ping_command(stream: &mut TcpStream) {
-    stream.write_all(b"+PONG\r\n").unwrap();
-    stream.flush().unwrap();
+    let response = "+PONG\r\n";
+    write_stream(stream, response.to_string());
 }
-
 
 fn parse_resp_command(buf_reader: &mut BufReader<TcpStream>) -> Option<Command> {
     let mut line = String::new();

@@ -12,7 +12,7 @@ pub(crate) trait StoreTrait {
 
 pub(crate) trait ArrayStoreTrait {
     fn rpush(&mut self, key: String, values: Vec<String>) -> u32;
-    fn lrange(&mut self, key: String, start: u16, end: u16) -> Vec<String>;
+    fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String>;
 }
 
 pub(crate) struct StoreObject {
@@ -86,23 +86,36 @@ impl ArrayStoreTrait for Store {
         count
     }
 
-    fn lrange(&mut self, key: String, start: u16, end: u16) -> Vec<String> {
+    fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String> {
         if let Some(obj) = self.data.get(&key) {
-            let mut result = Vec::new();
-            let mut current_index = 0u16;
+            let items: Vec<&str> = obj.value.split(",").collect();
+            let len = items.len() as i16;
 
-            for value in obj.value.split(",") {
-                if current_index >= start && current_index <= end {
-                    result.push(value.to_string());
-                }
-                current_index += 1;
-
-                if current_index > end {
-                    break;
-                }
+            if len == 0 {
+                return Vec::new();
             }
 
-            result
+            let start_idx = if start < 0 {
+                (len + start).max(0) as usize
+            } else {
+                (start as usize).min(len as usize)
+            };
+
+            let end_idx = if end < 0 {
+                (len + end).max(0) as usize
+            } else {
+                (end as usize).min(len as usize - 1)
+            };
+
+            if start_idx > end_idx {
+                return Vec::new();
+            };
+
+            items.into_iter()
+                .skip(start_idx)
+                .take(end_idx - start_idx + 1)
+                .map(|s| s.to_string())
+                .collect()
         } else {
             Vec::new()
         }
