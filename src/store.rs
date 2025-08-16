@@ -190,13 +190,7 @@ impl ArrayStoreTrait for Store {
     }
 
     fn blpop(&mut self, key: String, timeout: u64) -> Option<Vec<String>> {
-        let end_time = if timeout == 0 {
-            Instant::now().add(Duration::from_secs(10000))
-        } else {
-            Instant::now().add(Duration::from_millis(timeout))
-        };
-
-        println!("will end at {:?}", end_time);
+        let end_time = Instant::now().add(Duration::from_millis(timeout));
 
         loop {
             if let Some(result) = self.lpop(key.clone(), None) {
@@ -204,7 +198,7 @@ impl ArrayStoreTrait for Store {
                 return Some(result);
             }
 
-            if Instant::now() >= end_time {
+            if timeout != 0 && Instant::now() >= end_time {
                 println!("blpop timeout");
                 return None;
             }
@@ -216,7 +210,7 @@ impl ArrayStoreTrait for Store {
 
 pub fn start_expiry_cleanup(store: Arc<Mutex<Store>>) {
     thread::spawn(move || loop {
-        thread::sleep(Duration::from_millis(50));
+        thread::sleep(Duration::from_millis(10));
         if let Ok(mut store_guard) = store.try_lock() {
             store_guard.cleanup_expired();
             drop(store_guard);
