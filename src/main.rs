@@ -68,8 +68,8 @@ fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     let key = command.args[0].clone();
     let mut store_guard = store.lock().unwrap();
 
-    match store_guard.lpop(key) {
-        Some(value) => write_stream(stream, format!("${}\r\n{}\r\n", value.len(), value)),
+    match store_guard.lpop(key, None) {
+        Some(values) => values.iter().for_each(|v| write_stream(stream, format!("${}\r\n{}\r\n", v.len(), v))),
         None => write_stream(stream, "$-1\r\n".to_string()),
     }
 
