@@ -88,12 +88,10 @@ impl ArrayStoreTrait for Store {
         let mut count: u32 = 0;
 
         if let Some(existing) = self.data.get_mut(&key) {
-            count += existing.value.clone().split(',').count() as u32;
+            count += existing.value.split(',').count() as u32;
 
             for value in values.iter().rev() {
-                println!("previous {}", existing.value);
                 existing.value = value.clone() + "," + &existing.value;
-                println!("next {}", existing.value);
             }
         } else {
             let mut reversed_values = values.clone();
@@ -114,7 +112,6 @@ impl ArrayStoreTrait for Store {
 
     fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String> {
         if let Some(obj) = self.data.get(&key) {
-            println!("lrange: stored value = '{}'", obj.value);
             let items: Vec<&str> = obj.value.split(",").collect();
             let len = items.len() as i16;
 
@@ -138,14 +135,10 @@ impl ArrayStoreTrait for Store {
                 return Vec::new();
             };
 
-            let result = items[start_idx..=end_idx]
+            items[start_idx..=end_idx]
                 .iter()
                 .map(|s| s.to_string())
                 .collect();
-
-            println!("lrange: returning {:?}", result);
-
-            result
         } else {
             Vec::new()
         }
