@@ -196,16 +196,20 @@ impl ArrayStoreTrait for Store {
             Instant::now().add(Duration::from_millis(timeout))
         };
 
+        println!("will end at {:?}", end_time);
+
         loop {
-            if let Some(result) = self.lpop(key.clone(), Some(1)) {
+            if let Some(result) = self.lpop(key.clone(), None) {
+                println!("blpop result {:?}", result);
                 return Some(result);
             }
 
             if Instant::now() >= end_time {
+                println!("blpop timeout");
                 return None;
             }
 
-            thread::sleep(Duration::from_millis(50));
+            thread::sleep(Duration::from_millis(10));
         }
     }
 }
