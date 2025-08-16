@@ -75,7 +75,14 @@ fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     let mut store_guard = store.lock().unwrap();
 
     match store_guard.lpop(key, nb_items_to_remove) {
-        Some(values) => values.iter().for_each(|v| write_stream(stream, format!("${}\r\n{}\r\n", v.len(), v))),
+        Some(values) => {
+            write_stream(stream, format!("*{}\r\n", values.len()));
+
+            values.iter().for_each(|v| {
+                write_stream(stream, format!("${}\r\n", v.len()));
+                write_stream(stream, format!("{}\r\n", v));
+            })
+        }
         None => write_stream(stream, "$-1\r\n".to_string()),
     }
 
