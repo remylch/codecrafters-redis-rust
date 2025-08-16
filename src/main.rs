@@ -90,7 +90,7 @@ fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
             }
         }
 
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(5));
     }
 }
 

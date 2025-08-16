@@ -191,7 +191,7 @@ impl ArrayStoreTrait for Store {
 
 pub fn start_expiry_cleanup(store: Arc<Mutex<Store>>) {
     thread::spawn(move || loop {
-        thread::sleep(Duration::from_millis(10));
+        thread::sleep(Duration::from_millis(5));
         if let Ok(mut store_guard) = store.try_lock() {
             store_guard.cleanup_expired();
             drop(store_guard);
