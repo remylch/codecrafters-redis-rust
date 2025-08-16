@@ -1,19 +1,28 @@
 #![allow(unused_imports)]
 
+mod command;
+mod store;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::ops::Deref;
+use std::sync::{Arc, Mutex};
 use std::thread;
+use crate::command::Command;
+use crate::store::{Store, StoreTrait};
 
 fn main() {
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     println!("Logs from your program will appear here!");
+
+    let store = Arc::new(Mutex::new(Store::new()));
 
     let listener = TcpListener::bind("127.0.0.1:6379").unwrap();
 
     for stream in listener.incoming() {
         match stream {
             Ok(_stream) => {
-                handle_connection(_stream);
+                handle_connection(_stream, Arc::clone(&store));
             }
             Err(e) => {
                 println!("error: {}", e);
@@ -22,24 +31,80 @@ fn main() {
     }
 }
 
-fn handle_connection(mut stream: TcpStream) {
+fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
     thread::spawn(move || {
         let stream_clone = stream.try_clone().unwrap();
         let mut buf_reader = BufReader::new(stream_clone);
 
         loop {
             if let Some(command) = parse_resp_command(&mut buf_reader) {
-                if command.name == "PING" {
-                    handle_ping_command(&mut stream);
-                }
-                if command.name == "ECHO" {
-                    handle_echo_command(&mut stream, command);
+                match command.name.as_str() {
+                    "PING" => {
+                        handle_ping_command(&mut stream);
+                    }
+                    "ECHO" => {
+                        handle_echo_command(&mut stream, command);
+                    }
+                    "SET" => {
+                        handle_set_command(&mut stream, command, Arc::clone(&store));
+                    }
+                    "GET" => {
+                        handle_get_command(&mut stream, command, Arc::clone(&store));
+                    }
+                    _ => {
+                        let response = format!("-ERR unknown command '{}'\r\n", command.name);
+                        stream.write_all(response.as_bytes()).unwrap();
+                        stream.flush().unwrap();
+                    }
                 }
             } else {
                 break;
             }
         }
     });
+}
+
+fn handle_get_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() == 0 {
+        let response = "-ERR wrong number of arguments for 'get' command\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let mut store_guard = store.lock().unwrap();
+
+     match store_guard.get(key) {
+        None => {
+            stream.write_all("$-1\r\n".as_bytes()).unwrap();
+            stream.flush().unwrap();
+        },
+        Some(value) => {
+            let response = format!("${}\r\n{}\r\n", value.to_string().len(), value);
+            stream.write_all(response.as_bytes()).unwrap();
+            stream.flush().unwrap();
+        }}
+}
+
+fn handle_set_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() < 2 {
+        let response = "-ERR wrong number of arguments for 'set' command\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let value = command.args[1].clone();
+
+    let mut store_guard = store.lock().unwrap();
+
+    store_guard.set(key, value);
+
+    let response = "+OK\r\n";
+    stream.write_all(response.as_bytes()).unwrap();
+    stream.flush().unwrap();
 }
 
 fn parse_resp_command(buf_reader: &mut BufReader<TcpStream>) -> Option<Command> {
@@ -95,16 +160,4 @@ fn handle_ping_command(stream: &mut TcpStream) {
     stream.flush().unwrap();
 }
 
-struct Command {
-    name: String,
-    args: Vec<String>,
-}
 
-impl Command {
-    pub fn new() -> Command {
-        Command {
-            name: String::new(),
-            args: Vec::new(),
-        }
-    }
-}
