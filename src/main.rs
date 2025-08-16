@@ -3,6 +3,7 @@
 mod command;
 mod store;
 
+use std::fmt::format;
 use crate::command::Command;
 use crate::store::{ArrayStoreTrait, Store, StoreTrait};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -76,14 +77,18 @@ fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
 
     match store_guard.lpop(key, nb_items_to_remove) {
         Some(values) => {
-            write_stream(stream, format!("*{}\r\n", values.len()));
+            if values.len() == 1 {
+                write_stream(stream, format!("{}\r\n", values[0]));
+            } else {
+                write_stream(stream, format!("*{}\r\n", values.len()));
 
-            println!("{:?}", values);
-            
-            values.iter().for_each(|v| {
-                write_stream(stream, format!("${}\r\n", v.len()));
-                write_stream(stream, format!("{}\r\n", v));
-            })
+                println!("{:?}", values);
+
+                values.iter().for_each(|v| {
+                    write_stream(stream, format!("${}\r\n", v.len()));
+                    write_stream(stream, format!("{}\r\n", v));
+                })
+            }
         }
         None => write_stream(stream, "$-1\r\n".to_string()),
     }
