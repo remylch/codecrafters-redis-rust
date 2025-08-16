@@ -37,30 +37,15 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
         loop {
             if let Some(command) = parse_resp_command(&mut buf_reader) {
                 match command.name.as_str() {
-                    "PING" => {
-                        handle_ping_command(&mut stream);
-                    }
-                    "ECHO" => {
-                        handle_echo_command(&mut stream, command);
-                    }
-                    "SET" => {
-                        handle_set_command(&mut stream, command, Arc::clone(&store));
-                    }
-                    "GET" => {
-                        handle_get_command(&mut stream, command, Arc::clone(&store));
-                    }
-                    "RPUSH" => {
-                        handle_rpush_command(&mut stream, command, Arc::clone(&store));
-                    }
-                    "LPUSH" => {
-                        handle_lpush_command(&mut stream, command, Arc::clone(&store));
-                    }
-                    "LRANGE" => {
-                        handle_lrange_command(&mut stream, command, Arc::clone(&store));
-                    }
-                    "LLEN" => {
-                        handle_llen_command(&mut stream, command, Arc::clone(&store));
-                    }
+                    "PING" => handle_ping_command(&mut stream),
+                    "ECHO" => handle_echo_command(&mut stream, command),
+                    "SET" => handle_set_command(&mut stream, command, Arc::clone(&store)),
+                    "GET" => handle_get_command(&mut stream, command, Arc::clone(&store)),
+                    "RPUSH" => handle_rpush_command(&mut stream, command, Arc::clone(&store)),
+                    "LPUSH" => handle_lpush_command(&mut stream, command, Arc::clone(&store)),
+                    "LRANGE" => handle_lrange_command(&mut stream, command, Arc::clone(&store)),
+                    "LLEN" => handle_llen_command(&mut stream, command, Arc::clone(&store)),
+                    "LPOP" => handle_lpop_command(&mut stream, command, Arc::clone(&store)),
                     _ => {
                         let response = format!("-ERR unknown command '{}'\r\n", command.name);
                         write_stream(&mut stream, response.to_string());
@@ -71,6 +56,23 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() != 1 {
+        let response = "-ERR wrong number of arguments for 'lpop' command\r\n";
+        write_stream(stream, response.to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let mut store_guard = store.lock().unwrap();
+
+    match store_guard.lpop(key) {
+        Some(value) => write_stream(stream, format!("${}\r\n{}\r\n", value.len(), value)),
+        None => write_stream(stream, "$-1\r\n".to_string()),
+    }
+
 }
 
 fn handle_llen_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
