@@ -15,7 +15,7 @@ pub(crate) trait ArrayStoreTrait {
 
 pub(crate) struct StoreObject {
     value: String,
-    added_at: Instant,
+    updated_at: Instant,
     expire_at: Option<Instant>,
 }
 
@@ -47,7 +47,7 @@ impl StoreTrait for Store {
 
         let obj = StoreObject {
             value,
-            added_at: creation_date,
+            updated_at: creation_date,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp))
         };
 
@@ -74,7 +74,7 @@ impl ArrayStoreTrait for Store {
         } else {
             self.data.insert(key.clone(), StoreObject{
                 value: concatenated_new_values.clone(),
-                added_at: Instant::now(),
+                updated_at: Instant::now(),
                 expire_at: None,
             });
         }
