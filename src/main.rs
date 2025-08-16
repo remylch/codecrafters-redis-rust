@@ -88,7 +88,7 @@ fn handle_lrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
     write_stream(stream, format!("*{}\r\n", values.len()));
 
     for item in values {
-        write_stream(stream, String::from("$1\r\n"));
+        write_stream(stream, format!("${}\r\n", item.len()));
         write_stream(stream, format!("{}\r\n", item));
     }
 }
