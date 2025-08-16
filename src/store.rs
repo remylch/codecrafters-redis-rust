@@ -159,6 +159,8 @@ impl ArrayStoreTrait for Store {
         if let Some(obj) = self.data.get_mut(&key) {
             let mut items: Vec<&str> = obj.value.split(',').collect();
 
+            println!("initial items {:?}", items);
+
             if items.is_empty() {
                 return None;
             }

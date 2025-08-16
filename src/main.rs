@@ -78,6 +78,8 @@ fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
         Some(values) => {
             write_stream(stream, format!("*{}\r\n", values.len()));
 
+            println!("{:?}", values);
+            
             values.iter().for_each(|v| {
                 write_stream(stream, format!("${}\r\n", v.len()));
                 write_stream(stream, format!("{}\r\n", v));
