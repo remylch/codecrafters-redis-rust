@@ -12,12 +12,12 @@ pub(crate) trait StoreTrait {
 
 pub(crate) trait ArrayStoreTrait {
     fn rpush(&mut self, key: String, values: Vec<String>) -> u32;
+    fn lpush(&mut self, key: String, values: Vec<String>) -> u32;
     fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String>;
 }
 
 pub(crate) struct StoreObject {
     value: String,
-    updated_at: Instant,
     expire_at: Option<Instant>,
 }
 
@@ -47,7 +47,6 @@ impl StoreTrait for Store {
 
         let obj = StoreObject {
             value,
-            updated_at: creation_date,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp)),
         };
 
@@ -76,7 +75,27 @@ impl ArrayStoreTrait for Store {
                 key.clone(),
                 StoreObject {
                     value: concatenated_new_values.clone(),
-                    updated_at: Instant::now(),
+                    expire_at: None,
+                },
+            );
+        }
+
+        count += values.len() as u32;
+        count
+    }
+
+    fn lpush(&mut self, key: String, values: Vec<String>) -> u32 {
+        let mut count: u32 = 0;
+        let concatenated_new_values = values.join(",");
+
+        if let Some(existing) = self.data.get_mut(&key) {
+            count += existing.value.clone().split(',').count() as u32;
+            existing.value = concatenated_new_values + "," + &existing.value;
+        } else {
+            self.data.insert(
+                key.clone(),
+                StoreObject {
+                    value: concatenated_new_values,
                     expire_at: None,
                 },
             );
