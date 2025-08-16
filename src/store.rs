@@ -14,6 +14,7 @@ pub(crate) trait ArrayStoreTrait {
     fn rpush(&mut self, key: String, values: Vec<String>) -> u32;
     fn lpush(&mut self, key: String, values: Vec<String>) -> u32;
     fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String>;
+    fn llen(&mut self, key: String) -> u32;
 }
 
 pub(crate) struct StoreObject {
@@ -141,6 +142,14 @@ impl ArrayStoreTrait for Store {
                 .collect()
         } else {
             Vec::new()
+        }
+    }
+
+    fn llen(&mut self, key: String) -> u32 {
+        if let Some(obj) = self.data.get(&key) {
+            obj.value.split(',').count() as u32
+        } else {
+            0
         }
     }
 }

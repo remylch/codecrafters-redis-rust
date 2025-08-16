@@ -58,6 +58,9 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "LRANGE" => {
                         handle_lrange_command(&mut stream, command, Arc::clone(&store));
                     }
+                    "LLEN" => {
+                        handle_llen_command(&mut stream, command, Arc::clone(&store));
+                    }
                     _ => {
                         let response = format!("-ERR unknown command '{}'\r\n", command.name);
                         write_stream(&mut stream, response.to_string());
@@ -68,6 +71,20 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_llen_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() != 1 {
+        let response = "-ERR wrong number of arguments for 'llen' command\r\n";
+        write_stream(stream, response.to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let mut store_guard = store.lock().unwrap();
+
+    let count = store_guard.llen(key);
+    write_stream(stream, format!(":{}\r\n", count));
 }
 
 fn handle_lpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
