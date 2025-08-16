@@ -47,6 +47,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "LRANGE" => handle_lrange_command(&mut stream, command, Arc::clone(&store)),
                     "LLEN" => handle_llen_command(&mut stream, command, Arc::clone(&store)),
                     "LPOP" => handle_lpop_command(&mut stream, command, Arc::clone(&store)),
+                    "BLPOP" => handle_blpop_command(&mut stream, command, Arc::clone(&store)),
                     _ => write_stream(&mut stream, format!("-ERR unknown command '{}'\r\n", command.name)),
                 }
             } else {
@@ -54,6 +55,28 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() != 2 {
+        write_stream(stream, "-ERR wrong number of arguments for 'blpop' command\r\n".to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let timeout = command.args[1].parse::<u64>().ok().unwrap();
+
+    let mut store_guard = store.lock().unwrap();
+
+    match store_guard.blpop(key.clone(), timeout) {
+        Some(values) => {
+            if values.len() == 1 {
+                write_stream(stream, format!("*2\r\n${}\r\n{}\r\n", key.len(), key));
+                write_stream(stream, format!("${}\r\n{}\r\n", values[0].len(), values[0]));
+            }
+        }
+        None => write_stream(stream, "$-1\r\n".to_string()),
+    }
 }
 
 fn handle_lpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
