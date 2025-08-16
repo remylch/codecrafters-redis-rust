@@ -85,12 +85,11 @@ fn handle_lrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
 
     let values = store_guard.lrange(key, start, end);
 
-    stream.write_all(format!("*{}\r\n", values.len()).as_bytes()).unwrap();
+    write_stream(stream, format!("*{}\r\n", values.len()));
 
     for item in values {
-        stream.write_all("$1\r\n".as_bytes()).unwrap();
-        stream.write_all(format!("{}\r\n", item).as_bytes()).unwrap();
-        stream.flush().unwrap();
+        write_stream(stream, String::from("$1\r\n"));
+        write_stream(stream, format!("{}\r\n", item));
     }
 }
 
@@ -217,4 +216,9 @@ fn parse_resp_command(buf_reader: &mut BufReader<TcpStream>) -> Option<Command> 
     }
 
     None
+}
+
+fn write_stream(stream: &mut TcpStream, response: String) {
+    stream.write_all(response.as_bytes()).unwrap();
+    stream.flush().unwrap();
 }
