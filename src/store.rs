@@ -51,7 +51,10 @@ impl StoreTrait for Store {
     }
 
     fn get(&mut self, key: String) -> Option<String> {
-        Some(self.data.get(&key).unwrap().value.clone())
+        match self.data.get(&key) {
+            None => None,
+            Some(obj) => Some(obj.value.clone()),
+        }
     }
 }
 
