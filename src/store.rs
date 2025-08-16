@@ -86,16 +86,21 @@ impl ArrayStoreTrait for Store {
 
     fn lpush(&mut self, key: String, values: Vec<String>) -> u32 {
         let mut count: u32 = 0;
-        let concatenated_new_values = values.join(",");
 
         if let Some(existing) = self.data.get_mut(&key) {
             count += existing.value.clone().split(',').count() as u32;
-            existing.value = concatenated_new_values + "," + &existing.value;
+
+            for value in values.iter().rev() {
+                existing.value = value.clone() + "," + &existing.value;
+            }
         } else {
+            let mut reversed_values = values.clone();
+            reversed_values.reverse();
+
             self.data.insert(
                 key.clone(),
                 StoreObject {
-                    value: concatenated_new_values,
+                    value: reversed_values.join(","),
                     expire_at: None,
                 },
             );
