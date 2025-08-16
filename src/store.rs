@@ -138,7 +138,7 @@ impl ArrayStoreTrait for Store {
             items[start_idx..=end_idx]
                 .iter()
                 .map(|s| s.to_string())
-                .collect();
+                .collect()
         } else {
             Vec::new()
         }
