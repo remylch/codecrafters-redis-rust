@@ -9,7 +9,7 @@ use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use crate::command::Command;
-use crate::store::{Store, StoreTrait};
+use crate::store::{ArrayStoreTrait, Store, StoreTrait};
 
 fn main() {
 
@@ -50,6 +50,9 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "GET" => {
                         handle_get_command(&mut stream, command, Arc::clone(&store));
                     }
+                    "RPUSH" => {
+                        handle_rpush_command(&mut stream, command, Arc::clone(&store));
+                    }
                     _ => {
                         let response = format!("-ERR unknown command '{}'\r\n", command.name);
                         stream.write_all(response.as_bytes()).unwrap();
@@ -61,6 +64,26 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_rpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() < 2 {
+        let response = "-ERR wrong number of arguments for 'rpush' command\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        return;
+    }
+
+    let mut store_guard = store.lock().unwrap();
+
+    let key = command.args[0].clone();
+    let values = command.args[1..].to_vec();
+
+    let count =store_guard.rpush(key, values);
+
+    let response = format!(":{}\r\n", count);
+    stream.write_all(response.as_bytes()).unwrap();
+    stream.flush().unwrap();
 }
 
 fn handle_get_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
@@ -80,7 +103,7 @@ fn handle_get_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex
             stream.flush().unwrap();
         },
         Some(value) => {
-            let response = format!("${}\r\n{}\r\n", value.to_string().len(), value);
+            let response = format!("${}\r\n{}\r\n", value.len(), value);
             stream.write_all(response.as_bytes()).unwrap();
             stream.flush().unwrap();
         }}

@@ -9,6 +9,10 @@ pub(crate) trait StoreTrait {
     fn get(&mut self, key: String) -> Option<String>;
 }
 
+pub(crate) trait ArrayStoreTrait {
+    fn rpush(&mut self, key: String, values: Vec<String>) -> u32;
+}
+
 pub(crate) struct StoreObject {
     value: String,
     added_at: Instant,
@@ -55,6 +59,28 @@ impl StoreTrait for Store {
             None => None,
             Some(obj) => Some(obj.value.clone()),
         }
+    }
+}
+
+impl ArrayStoreTrait for Store {
+    fn rpush(&mut self, key: String, values: Vec<String>) -> u32 {
+        let mut count: u32 = 0;
+        let concatenated_new_values = values.join(",");
+
+        if let Some(existing) = self.data.get_mut(&key) {
+            existing.value.push_str(",");
+            existing.value.push_str(&concatenated_new_values);
+            count += existing.value.split(',').count() as u32;
+        } else {
+            self.data.insert(key.clone(), StoreObject{
+                value: concatenated_new_values.clone(),
+                added_at: Instant::now(),
+                expire_at: None,
+            });
+        }
+
+        count += values.len() as u32;
+        count
     }
 }
 
