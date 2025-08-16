@@ -79,8 +79,6 @@ fn handle_rpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
     let key = command.args[0].clone();
     let values = command.args[1..].to_vec();
 
-    println!("key : {}, values: {:?}", key, values);
-
     let count =store_guard.rpush(key, values);
 
     let response = format!(":{}\r\n", count);
