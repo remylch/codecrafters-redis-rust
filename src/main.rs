@@ -70,7 +70,7 @@ fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
     let end_time = if timeout.is_err() || timeout.clone().unwrap() == 0 {
         None
     } else {
-        Some(Instant::now().add(Duration::from_secs(timeout.unwrap())))
+        Some(Instant::now().add(Duration::from_millis(timeout.unwrap())))
     };
 
     loop {
