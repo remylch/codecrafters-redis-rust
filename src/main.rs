@@ -53,6 +53,9 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "RPUSH" => {
                         handle_rpush_command(&mut stream, command, Arc::clone(&store));
                     }
+                    "LRANGE" => {
+                        handle_lrange_command(&mut stream, command, Arc::clone(&store));
+                    }
                     _ => {
                         let response = format!("-ERR unknown command '{}'\r\n", command.name);
                         stream.write_all(response.as_bytes()).unwrap();
@@ -64,6 +67,31 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_lrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() < 3 {
+        let response = "-ERR wrong number of arguments for 'lrange' command\r\n";
+        stream.write_all(response.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        return;
+    }
+
+    let mut store_guard = store.lock().unwrap();
+
+    let key = command.args[0].clone();
+    let start = command.args[1].parse::<u16>().unwrap();
+    let end = command.args[2].parse::<u16>().unwrap();
+
+    let values = store_guard.lrange(key, start, end);
+
+    stream.write_all(format!("*{}\r\n", values.len()).as_bytes()).unwrap();
+
+    for item in values {
+        stream.write_all("$1\r\n".as_bytes()).unwrap();
+        stream.write_all(format!("{}\r\n", item).as_bytes()).unwrap();
+        stream.flush().unwrap();
+    }
 }
 
 fn handle_rpush_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
