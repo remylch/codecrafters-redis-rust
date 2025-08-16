@@ -65,12 +65,12 @@ fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
     }
 
     let key = command.args[0].clone();
-    let timeout = command.args[1].parse::<u64>().ok().unwrap();
+    let timeout = command.args[1].parse::<u64>();
 
-    let end_time = if timeout == 0 {
+    let end_time = if timeout.is_err() || timeout.clone().unwrap() == 0 {
         None
     } else {
-        Some(Instant::now().add(Duration::from_secs(timeout)))
+        Some(Instant::now().add(Duration::from_secs(timeout.unwrap())))
     };
 
     loop {
