@@ -130,9 +130,8 @@ impl ArrayStoreTrait for Store {
                 return Vec::new();
             };
 
-            items.into_iter()
-                .skip(start_idx)
-                .take(end_idx - start_idx + 1)
+            items[start_idx..=end_idx]
+                .iter()
                 .map(|s| s.to_string())
                 .collect()
         } else {
