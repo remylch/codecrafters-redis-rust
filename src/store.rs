@@ -1,4 +1,5 @@
 use std::any::Any;
+use std::collections::VecDeque;
 use std::ops::Add;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -154,7 +155,7 @@ impl ArrayStoreTrait for Store {
         }
     }
     fn lpop(&mut self, key: String) -> Option<String> {
-        if let Some(obj) = self.data.get(&key) {
+        if let Some(obj) = self.data.get_mut(&key) {
             let mut items: Vec<&str> = obj.value.split(',').collect();
 
             if items.is_empty() {
@@ -162,6 +163,13 @@ impl ArrayStoreTrait for Store {
             }
 
             let first_item = items.remove(0).to_string();
+
+            if items.is_empty() {
+                self.data.remove(&key);
+            } else {
+                obj.value = items.join(",");
+            }
+
             Some(first_item)
         } else {
             None
