@@ -90,7 +90,7 @@ impl ArrayStoreTrait for Store {
         if let Some(existing) = self.data.get_mut(&key) {
             count += existing.value.split(',').count() as u32;
 
-            for value in values.iter().rev() {
+            for value in values.iter() {
                 existing.value = value.clone() + "," + &existing.value;
             }
         } else {
