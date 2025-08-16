@@ -1,10 +1,22 @@
-pub trait StoreTrait {
-    fn set(&mut self, key: String, value: String);
+use std::any::Any;
+use std::ops::Add;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+pub(crate) trait StoreTrait {
+    fn set(&mut self, key: String, value: String, expiry: Option<u64>);
     fn get(&mut self, key: String) -> Option<String>;
 }
 
+pub(crate) struct StoreObject {
+    value: String,
+    added_at: Instant,
+    expire_at: Option<Instant>,
+}
+
 pub(crate) struct Store {
-    data: std::collections::HashMap<String, String>,
+    data: std::collections::HashMap<String, StoreObject>,
 }
 
 impl Store {
@@ -13,14 +25,44 @@ impl Store {
             data: std::collections::HashMap::new(),
         }
     }
+
+    pub fn cleanup_expired(&mut self) {
+        let now = Instant::now();
+        self.data.retain(|_, obj| {
+           match obj.expire_at {
+               Some(expire_time) => now < expire_time,
+               None => true,
+           }
+        });
+    }
 }
 
 impl StoreTrait for Store {
-    fn set(&mut self, key: String, value: String) {
-        self.data.insert(key, value);
+    fn set(&mut self, key: String, value: String, expiry: Option<u64>) {
+        let creation_date = Instant::now();
+
+        let obj = StoreObject {
+            value,
+            added_at: creation_date,
+            expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp))
+        };
+
+        self.data.insert(key, obj);
     }
 
     fn get(&mut self, key: String) -> Option<String> {
-        self.data.get(&key).cloned()
+        Some(self.data.get(&key).unwrap().value.clone())
     }
+}
+
+pub fn start_expiry_cleanup(store: Arc<Mutex<Store>>) {
+    thread::spawn(move || {
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            if let Ok(mut store_guard) = store.try_lock() {
+                store_guard.cleanup_expired();
+                drop(store_guard);
+            }
+        }
+    });
 }
