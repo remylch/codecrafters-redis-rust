@@ -173,8 +173,8 @@ impl ArrayStoreTrait for Store {
 
             let mut removed_items = Vec::new();
 
-            for i in 0..nb {
-                let item = items.remove(i).to_string();
+            for _ in 0..nb {
+                let item = items.remove(0).to_string();
                 removed_items.push(item);
             }
 
