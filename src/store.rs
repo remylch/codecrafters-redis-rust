@@ -114,6 +114,7 @@ impl ArrayStoreTrait for Store {
 
     fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String> {
         if let Some(obj) = self.data.get(&key) {
+            println!("lrange: stored value = '{}'", obj.value);
             let items: Vec<&str> = obj.value.split(",").collect();
             let len = items.len() as i16;
 
@@ -137,10 +138,14 @@ impl ArrayStoreTrait for Store {
                 return Vec::new();
             };
 
-            items[start_idx..=end_idx]
+            let result = items[start_idx..=end_idx]
                 .iter()
                 .map(|s| s.to_string())
-                .collect()
+                .collect();
+
+            println!("lrange: returning {:?}", result);
+
+            result
         } else {
             Vec::new()
         }
