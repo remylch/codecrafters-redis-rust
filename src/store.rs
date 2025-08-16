@@ -91,7 +91,9 @@ impl ArrayStoreTrait for Store {
             count += existing.value.clone().split(',').count() as u32;
 
             for value in values.iter().rev() {
+                println!("previous {}", existing.value);
                 existing.value = value.clone() + "," + &existing.value;
+                println!("next {}", existing.value);
             }
         } else {
             let mut reversed_values = values.clone();
