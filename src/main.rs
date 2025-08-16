@@ -41,6 +41,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                 match command.name.as_str() {
                     "PING" => handle_ping_command(&mut stream),
                     "ECHO" => handle_echo_command(&mut stream, command),
+                    "TYPE" => handle_type_command(&mut stream, command, Arc::clone(&store)),
                     "SET" => handle_set_command(&mut stream, command, Arc::clone(&store)),
                     "GET" => handle_get_command(&mut stream, command, Arc::clone(&store)),
                     "RPUSH" => handle_rpush_command(&mut stream, command, Arc::clone(&store)),
@@ -56,6 +57,19 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_type_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() != 1 {
+        write_stream(stream, "-ERR wrong number of arguments for 'type' command\r\n".to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let mut store_guard = store.lock().unwrap();
+
+    let stored_type = store_guard.get_type(key);
+    write_stream(stream, format!("+{}\r\n", stored_type.clone().value()));
 }
 
 fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {

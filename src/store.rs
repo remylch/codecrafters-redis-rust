@@ -6,9 +6,35 @@ use std::thread;
 use std::thread::current;
 use std::time::{Duration, Instant};
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum StoredType {
+    String,
+    List,
+    Set,
+    ZSet,
+    Hash,
+    Stream,
+    None,
+}
+
+impl StoredType {
+    pub fn value(&self) -> &str {
+        match self {
+            StoredType::String => "string",
+            StoredType::List => "list",
+            StoredType::Set => "set",
+            StoredType::ZSet => "zset",
+            StoredType::Hash => "hash",
+            StoredType::Stream => "stream",
+            StoredType::None => "none",
+        }
+    }
+}
+
 pub(crate) trait StoreTrait {
     fn set(&mut self, key: String, value: String, expiry: Option<u64>);
     fn get(&mut self, key: String) -> Option<String>;
+    fn get_type(&mut self, key: String) -> StoredType;
 }
 
 pub(crate) trait ArrayStoreTrait {
@@ -22,6 +48,7 @@ pub(crate) trait ArrayStoreTrait {
 pub(crate) struct StoreObject {
     value: String,
     expire_at: Option<Instant>,
+    stored_type: StoredType,
 }
 
 pub(crate) struct Store {
@@ -50,6 +77,7 @@ impl StoreTrait for Store {
 
         let obj = StoreObject {
             value,
+            stored_type: StoredType::String,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp)),
         };
 
@@ -60,6 +88,13 @@ impl StoreTrait for Store {
         match self.data.get(&key) {
             None => None,
             Some(obj) => Some(obj.value.clone()),
+        }
+    }
+
+    fn get_type(&mut self, key: String) -> StoredType {
+        match self.data.get(&key) {
+            None => StoredType::None,
+            Some(obj) => obj.stored_type.clone(),
         }
     }
 }
@@ -77,6 +112,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
+                    stored_type: StoredType::List,
                     value: concatenated_new_values.clone(),
                     expire_at: None,
                 },
@@ -103,6 +139,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
+                    stored_type: StoredType::List,
                     value: reversed_values.join(","),
                     expire_at: None,
                 },
