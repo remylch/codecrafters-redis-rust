@@ -68,9 +68,9 @@ impl ArrayStoreTrait for Store {
         let concatenated_new_values = values.join(",");
 
         if let Some(existing) = self.data.get_mut(&key) {
+            count += existing.value.clone().split(',').count() as u32;
             existing.value.push_str(",");
             existing.value.push_str(&concatenated_new_values);
-            count += existing.value.split(',').count() as u32;
         } else {
             self.data.insert(key.clone(), StoreObject{
                 value: concatenated_new_values.clone(),
