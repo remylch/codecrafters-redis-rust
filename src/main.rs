@@ -8,9 +8,10 @@ use crate::store::{ArrayStoreTrait, Store, StoreTrait};
 use std::fmt::format;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::ops::Deref;
+use std::ops::{Add, Deref};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::{Duration, Instant};
 
 fn main() {
     let store = Arc::new(Mutex::new(Store::new()));
@@ -66,16 +67,30 @@ fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mut
     let key = command.args[0].clone();
     let timeout = command.args[1].parse::<u64>().ok().unwrap();
 
-    let mut store_guard = store.lock().unwrap();
+    let end_time = if timeout == 0 {
+        None
+    } else {
+        Some(Instant::now().add(Duration::from_secs(timeout)))
+    };
 
-    match store_guard.blpop(key.clone(), timeout) {
-        Some(values) => {
-            if values.len() == 1 {
+    loop {
+        {
+            let mut store_guard = store.lock().unwrap();
+            if let Some(values) = store_guard.lpop(key.clone(), Some(1)) {
                 write_stream(stream, format!("*2\r\n${}\r\n{}\r\n", key.len(), key));
                 write_stream(stream, format!("${}\r\n{}\r\n", values[0].len(), values[0]));
+                return;
+            }
+        } // Lock is released here
+
+        if let Some(end) = end_time {
+            if Instant::now() >= end {
+                write_stream(stream, "$-1\r\n".to_string());
+                return;
             }
         }
-        None => write_stream(stream, "$-1\r\n".to_string()),
+
+        thread::sleep(Duration::from_millis(10));
     }
 }
 

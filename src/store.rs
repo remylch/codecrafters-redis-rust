@@ -17,7 +17,6 @@ pub(crate) trait ArrayStoreTrait {
     fn lrange(&mut self, key: String, start: i16, end: i16) -> Vec<String>;
     fn llen(&mut self, key: String) -> u32;
     fn lpop(&mut self, key: String, nb_items: Option<u16>) -> Option<Vec<String>>;
-    fn blpop(&mut self, key: String, timeout: u64) -> Option<Vec<String>>;
 }
 
 pub(crate) struct StoreObject {
@@ -186,24 +185,6 @@ impl ArrayStoreTrait for Store {
             Some(removed_items)
         } else {
             None
-        }
-    }
-
-    fn blpop(&mut self, key: String, timeout: u64) -> Option<Vec<String>> {
-        let end_time = Instant::now().add(Duration::from_millis(timeout));
-
-        loop {
-            if let Some(result) = self.lpop(key.clone(), None) {
-                println!("blpop result {:?}", result);
-                return Some(result);
-            }
-
-            if timeout != 0 && Instant::now() >= end_time {
-                println!("blpop timeout");
-                return None;
-            }
-
-            thread::sleep(Duration::from_millis(10));
         }
     }
 }
