@@ -21,7 +21,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
-                    id: None,
+                    stream_id: None,
                     stored_type: StoredType::List,
                     value: concatenated_new_values.clone(),
                     expire_at: None,
@@ -49,7 +49,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
-                    id: None,
+                    stream_id: None,
                     stored_type: StoredType::List,
                     value: reversed_values.join(","),
                     expire_at: None,

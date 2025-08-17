@@ -4,6 +4,7 @@ mod command;
 mod store;
 mod stream;
 mod array;
+mod stream_id;
 
 use std::collections::HashMap;
 use crate::command::Command;
@@ -18,7 +19,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::array::ArrayStoreTrait;
-use crate::stream::StreamStoreTrait;
+use crate::stream::{ StreamStoreTrait};
+use crate::stream_id::StreamId;
 
 fn main() {
     let store = Arc::new(Mutex::new(Store::new()));
@@ -74,7 +76,13 @@ fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     }
 
     let key = command.args[0].clone();
-    let stream_key = command.args[1].clone();
+    let stream_id = StreamId::new(command.args[1].clone(), "XADD".to_string()) ;
+
+    if stream_id.clone().is_err() {
+        write_stream(stream, format!("-{}\r\n", stream_id.err().unwrap()));
+        return;
+    }
+
     let key_value_pairs: HashMap<String, String> = command.args[2..]
         .chunks(2)
         .map(|chunk| (chunk[0].clone(), chunk[1].clone()))
@@ -82,10 +90,9 @@ fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
 
     let mut store_guard = store.lock().unwrap();
 
-    match store_guard.xadd(key.clone(), stream_key.clone(), key_value_pairs) {
-        Ok(stream_key) => {
-            println!("result : {}", stream_key.clone());
-            write_stream(stream, format!("${}\r\n{}\r\n", stream_key.len(), stream_key))
+    match store_guard.xadd(key.clone(), &mut stream_id.unwrap().clone(), key_value_pairs) {
+        Ok(stream_id) => {
+            write_stream(stream, format!("${}\r\n{}\r\n", stream_id.to_string().len(), stream_id.to_string()))
         },
         Err(err) => {
             println!("error: {}", err);

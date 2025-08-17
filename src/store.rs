@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::thread::current;
 use std::time::{Duration, Instant};
+use crate::stream_id::StreamId;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum StoredType {
@@ -38,9 +39,9 @@ pub(crate) trait StoreTrait {
     fn get_type(&mut self, key: String) -> StoredType;
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct StoreObject {
-    pub(super) id: Option<String>, // Used for stream keys
+    pub(super) stream_id: Option<StreamId>,
     pub(super) value: String,
     pub(super) expire_at: Option<Instant>,
     pub(super) stored_type: StoredType,
@@ -71,7 +72,7 @@ impl StoreTrait for Store {
         let creation_date = Instant::now();
 
         let obj = StoreObject {
-            id: None,
+            stream_id: None,
             value,
             stored_type: StoredType::String,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp)),
