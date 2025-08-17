@@ -1,6 +1,7 @@
 use crate::store::{Store, StoreObject, StoredType};
 use std::collections::HashMap;
 use std::env;
+use std::time::{Instant, SystemTime};
 use crate::stream_id;
 use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimestamp};
 
@@ -26,7 +27,10 @@ impl StreamStoreTrait for Store {
             if entry.stored_type == StoredType::Stream {
 
                 if stream_id.is_only_wildcard() {
-                    //TODO: later
+                    
+                    stream_id.timestamp = StreamTimestamp::Number(Instant::now().elapsed().as_millis() as u64);
+                    stream_id.sequence_id = StreamSequenceId::Number(0);
+
                 } else if stream_id.has_sequence_wildcard() {
 
                     stream_id.sequence_id = match entry.clone().stream_id.unwrap().sequence_id {

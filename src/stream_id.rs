@@ -28,6 +28,13 @@ impl StreamId {
             ));
         }
 
+        if input == "*" {
+            return Ok(StreamId {
+                timestamp: StreamTimestamp::Wildcard,
+                sequence_id: StreamSequenceId::Wildcard,
+            });
+        }
+
         let parts: Vec<&str> = input.split('-').collect();
 
         if parts.len() != 2 {
@@ -92,13 +99,6 @@ pub(crate) trait StreamIdVerifier {
         prev_stream_id: StreamId,
         new_stream_id: StreamId,
     ) -> Result<(), String> {
-        // Debug output to see what's being compared
-        eprintln!("Validating: prev={}-{}, new={}-{}",
-            match prev_stream_id.timestamp { StreamTimestamp::Number(n) => n.to_string(), _ => "*".to_string() },
-            match prev_stream_id.sequence_id { StreamSequenceId::Number(n) => n.to_string(), _ => "*".to_string() },
-            match new_stream_id.timestamp { StreamTimestamp::Number(n) => n.to_string(), _ => "*".to_string() },
-            match new_stream_id.sequence_id { StreamSequenceId::Number(n) => n.to_string(), _ => "*".to_string() }
-        );
 
         if new_stream_id.has_no_wildcards() {
             // For non-wildcard stream IDs, we need to ensure the new ID is strictly greater than the previous one
@@ -114,8 +114,6 @@ pub(crate) trait StreamIdVerifier {
                         // If new timestamp is smaller, it's invalid
                         false
                     };
-
-                    eprintln!("Comparison result: is_valid={}", is_valid);
 
                     if !is_valid {
                         return Err(format!(
