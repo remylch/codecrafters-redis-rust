@@ -59,6 +59,10 @@ pub(crate) trait StreamIdVerifier {
     }
 
     fn is_new_stream_id_valid(&self, command_name: String, prev_stream_id: String, new_stream_id: String) -> Result<(), String> {
+        if new_stream_id == "0-0" {
+            return Err(format!("ERR The ID specified in {} must be greater than 0-0", command_name));
+        }
+
         let prev_parts: Vec<&str> = prev_stream_id.split('-').collect();
         let new_parts: Vec<&str> = new_stream_id.split('-').collect();
 
