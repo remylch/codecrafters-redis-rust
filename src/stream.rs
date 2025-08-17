@@ -23,15 +23,14 @@ impl StreamStoreTrait for Store {
     ) -> Result<StreamId, String> {
         let last_stream_entry = self.data.get(&key);
 
-        if let Some(entry) = last_stream_entry {
+        if stream_id.is_only_wildcard() {
+            stream_id.timestamp = StreamTimestamp::Number(Instant::now().elapsed().as_millis() as u64);
+            stream_id.sequence_id = StreamSequenceId::Number(0);
+
+        } else if let Some(entry) = last_stream_entry {
             if entry.stored_type == StoredType::Stream {
 
-                if stream_id.is_only_wildcard() {
-                    
-                    stream_id.timestamp = StreamTimestamp::Number(Instant::now().elapsed().as_millis() as u64);
-                    stream_id.sequence_id = StreamSequenceId::Number(0);
-
-                } else if stream_id.has_sequence_wildcard() {
+                if stream_id.has_sequence_wildcard() {
 
                     stream_id.sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
                         StreamSequenceId::Number(num) => {
@@ -55,7 +54,7 @@ impl StreamStoreTrait for Store {
                 }
 
             } else {
-                // current key is not stream
+                Err("XADD command failed: The key already exists but is not a stream".to_string())?;
             }
         } else {
             stream_id.sequence_id = StreamSequenceId::Number(1);
@@ -73,7 +72,7 @@ impl StreamStoreTrait for Store {
             stored_type: StoredType::Stream,
             value: values,
         };
-        
+
         println!("{:?}", obj);
 
         self.data.insert(key.clone(), obj);
