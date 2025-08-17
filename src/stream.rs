@@ -1,5 +1,7 @@
 use crate::store::{Store, StoreObject, StoredType};
 use std::collections::HashMap;
+use std::env;
+use crate::stream_id;
 use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimestamp};
 
 pub(crate) trait StreamStoreTrait {
@@ -28,7 +30,12 @@ impl StreamStoreTrait for Store {
                 } else if stream_id.has_sequence_wildcard() {
 
                     let next_sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
-                        StreamSequenceId::Number(num) => StreamSequenceId::Number(num + 1),
+                        StreamSequenceId::Number(num) => {
+                            if stream_id.timestamp != entry.clone().stream_id.unwrap().timestamp {
+                                StreamSequenceId::Number(1);
+                            }
+                            StreamSequenceId::Number(num + 1)
+                        },
                         StreamSequenceId::Wildcard => StreamSequenceId::Number(0) //This case will not happen as we insert as number
                     };
 
