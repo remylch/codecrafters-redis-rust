@@ -80,10 +80,6 @@ impl StreamId {
             matches!(self.sequence_id, StreamSequenceId::Wildcard)
     }
 
-    pub fn has_timestamp_wildcard(&self) -> bool {
-        matches!(self.timestamp, StreamTimestamp::Wildcard)
-    }
-
     pub fn has_sequence_wildcard(&self) -> bool {
         matches!(self.sequence_id, StreamSequenceId::Wildcard)
     }

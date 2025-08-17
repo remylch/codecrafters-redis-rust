@@ -23,7 +23,9 @@ impl StreamStoreTrait for Store {
         if let Some(entry) = last_stream_entry {
             if entry.stored_type == StoredType::Stream {
 
-                if stream_id.has_sequence_wildcard() {
+                if stream_id.is_only_wildcard() {
+                    //TODO: later
+                } else if stream_id.has_sequence_wildcard() {
 
                     let next_sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
                         StreamSequenceId::Number(num) => StreamSequenceId::Number(num + 1),
