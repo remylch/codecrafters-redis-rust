@@ -99,9 +99,17 @@ pub(crate) trait StreamIdVerifier {
                 _ => false,
             };
 
-            // Compare sequence IDs when timestamps are equal
-            let sequence_valid = match (&prev_stream_id.sequence_id, &new_stream_id.sequence_id) {
-                (StreamSequenceId::Number(prev), StreamSequenceId::Number(new)) => prev < new,
+            // Compare sequence IDs - need to be more specific about when this matters
+            let sequence_valid = match (&prev_stream_id.timestamp, &new_stream_id.timestamp, &prev_stream_id.sequence_id, &new_stream_id.sequence_id) {
+                (StreamTimestamp::Number(prev_ts), StreamTimestamp::Number(new_ts), StreamSequenceId::Number(prev_seq), StreamSequenceId::Number(new_seq)) => {
+                    if prev_ts == new_ts {
+                        // Same timestamp: sequence must be strictly greater
+                        prev_seq < new_seq
+                    } else {
+                        // Different timestamp: sequence can be anything if timestamp is greater
+                        prev_ts < new_ts
+                    }
+                },
                 _ => false,
             };
 
