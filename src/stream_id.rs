@@ -95,7 +95,7 @@ pub(crate) trait StreamIdVerifier {
         if !new_stream_id.has_no_wildcards() {
             // Compare timestamps
             let timestamp_valid = match (&prev_stream_id.timestamp, &new_stream_id.timestamp) {
-                (StreamTimestamp::Number(prev), StreamTimestamp::Number(new)) => prev < new,
+                (StreamTimestamp::Number(prev), StreamTimestamp::Number(new)) => prev <= new,
                 _ => false,
             };
 
@@ -105,12 +105,7 @@ pub(crate) trait StreamIdVerifier {
                 _ => false,
             };
 
-            let timestamps_equal = match (&prev_stream_id.timestamp, &new_stream_id.timestamp) {
-                (StreamTimestamp::Number(prev), StreamTimestamp::Number(new)) => prev == new,
-                _ => false,
-            };
-
-            if !timestamp_valid && !(timestamps_equal && sequence_valid) {
+            if !timestamp_valid || !sequence_valid {
                 return Err(format!(
                     "ERR The ID specified in {} is equal or smaller than the target stream top item",
                     command_name
