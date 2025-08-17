@@ -23,6 +23,8 @@ impl StreamStoreTrait for Store {
     ) -> Result<StreamId, String> {
         let last_stream_entry = self.data.get(&key);
 
+        println!("XADD called with key: {}, stream_id: {:?}, values: {:?}", key, stream_id, values);
+
         if stream_id.is_only_wildcard() {
             stream_id.timestamp = StreamTimestamp::Number(Instant::now().elapsed().as_millis() as u64);
             stream_id.sequence_id = StreamSequenceId::Number(0);
