@@ -29,19 +29,17 @@ impl StreamStoreTrait for Store {
                     //TODO: later
                 } else if stream_id.has_sequence_wildcard() {
 
-                    let next_sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
+                    stream_id.sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
                         StreamSequenceId::Number(num) => {
                             if stream_id.timestamp != entry.clone().stream_id.unwrap().timestamp {
-                                StreamSequenceId::Number(1);
+                                StreamSequenceId::Number(0)
+                            } else {
+                                StreamSequenceId::Number(num + 1)
                             }
-                            StreamSequenceId::Number(num + 1)
                         },
                         StreamSequenceId::Wildcard => StreamSequenceId::Number(0) //This case will not happen as we insert as number
                     };
 
-                    stream_id.sequence_id = next_sequence_id;
-
-                    println!("Next sequence id: {:?}", stream_id.clone());
                 };
 
                 if let Err(result) = self.is_new_stream_id_valid(
