@@ -54,7 +54,7 @@ impl StreamStoreTrait for Store {
                 // current key is not stream
             }
         } else {
-            stream_id.sequence_id = StreamSequenceId::Number(0);
+            stream_id.sequence_id = StreamSequenceId::Number(1);
         }
 
         let values = values
