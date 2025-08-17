@@ -92,32 +92,41 @@ pub(crate) trait StreamIdVerifier {
         prev_stream_id: StreamId,
         new_stream_id: StreamId,
     ) -> Result<(), String> {
-        if !new_stream_id.has_no_wildcards() {
-            // Compare timestamps
-            let timestamp_valid = match (&prev_stream_id.timestamp, &new_stream_id.timestamp) {
-                (StreamTimestamp::Number(prev), StreamTimestamp::Number(new)) => prev <= new,
-                _ => false,
-            };
+        // Debug output to see what's being compared
+        eprintln!("Validating: prev={}-{}, new={}-{}",
+            match prev_stream_id.timestamp { StreamTimestamp::Number(n) => n.to_string(), _ => "*".to_string() },
+            match prev_stream_id.sequence_id { StreamSequenceId::Number(n) => n.to_string(), _ => "*".to_string() },
+            match new_stream_id.timestamp { StreamTimestamp::Number(n) => n.to_string(), _ => "*".to_string() },
+            match new_stream_id.sequence_id { StreamSequenceId::Number(n) => n.to_string(), _ => "*".to_string() }
+        );
 
-            // Compare sequence IDs - need to be more specific about when this matters
-            let sequence_valid = match (&prev_stream_id.timestamp, &new_stream_id.timestamp, &prev_stream_id.sequence_id, &new_stream_id.sequence_id) {
+        if new_stream_id.has_no_wildcards() {
+            // For non-wildcard stream IDs, we need to ensure the new ID is strictly greater than the previous one
+            match (&prev_stream_id.timestamp, &new_stream_id.timestamp, &prev_stream_id.sequence_id, &new_stream_id.sequence_id) {
                 (StreamTimestamp::Number(prev_ts), StreamTimestamp::Number(new_ts), StreamSequenceId::Number(prev_seq), StreamSequenceId::Number(new_seq)) => {
-                    if prev_ts == new_ts {
-                        // Same timestamp: sequence must be strictly greater
+                    let is_valid = if prev_ts < new_ts {
+                        // If new timestamp is greater, it's always valid regardless of sequence
+                        true
+                    } else if prev_ts == new_ts {
+                        // If timestamps are equal, sequence must be strictly greater
                         prev_seq < new_seq
                     } else {
-                        // Different timestamp: sequence can be anything if timestamp is greater
-                        prev_ts < new_ts
+                        // If new timestamp is smaller, it's invalid
+                        false
+                    };
+
+                    eprintln!("Comparison result: is_valid={}", is_valid);
+
+                    if !is_valid {
+                        return Err(format!(
+                            "ERR The ID specified in {} is equal or smaller than the target stream top item",
+                            command_name
+                        ));
                     }
                 },
-                _ => false,
-            };
-
-            if !timestamp_valid || !sequence_valid {
-                return Err(format!(
-                    "ERR The ID specified in {} is equal or smaller than the target stream top item",
-                    command_name
-                ));
+                _ => {
+                    return Err("Invalid stream ID format".to_string());
+                }
             }
         }
 
