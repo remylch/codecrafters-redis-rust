@@ -43,7 +43,7 @@ impl StreamStoreTrait for Store {
 
 pub(crate) trait StreamIdVerifier {
     fn is_new_timestamp_valid(&self, command_name: String, prev_timestamp: u16, new_timestamp: u16) -> Result<(), String> {
-        if prev_timestamp < new_timestamp {
+        if prev_timestamp <= new_timestamp {
             Ok(())
         } else {
             Err(format!("ERR The ID specified in {} is equal or smaller than the target stream top item", command_name))
