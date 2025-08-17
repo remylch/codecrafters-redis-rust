@@ -73,6 +73,8 @@ impl StreamStoreTrait for Store {
             stored_type: StoredType::Stream,
             value: values,
         };
+        
+        println!("{:?}", obj);
 
         self.data.insert(key.clone(), obj);
         Ok(stream_id.clone())

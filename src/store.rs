@@ -39,7 +39,7 @@ pub(crate) trait StoreTrait {
     fn get_type(&mut self, key: String) -> StoredType;
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct StoreObject {
     pub(super) stream_id: Option<StreamId>,
     pub(super) value: String,
