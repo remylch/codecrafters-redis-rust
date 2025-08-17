@@ -70,14 +70,15 @@ fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     }
 
     let key = command.args[0].clone();
-    let key_value_pairs: HashMap<String, String> = command.args[1..]
+    let stream_key = command.args[1].clone();
+    let key_value_pairs: HashMap<String, String> = command.args[2..]
         .chunks(2)
         .map(|chunk| (chunk[0].clone(), chunk[1].clone()))
         .collect();
 
     let mut store_guard = store.lock().unwrap();
 
-    let stream_key = store_guard.xadd(key.clone(), "0-1".to_string(), key_value_pairs);
+    let stream_key = store_guard.xadd(key.clone(), stream_key, key_value_pairs);
     write_stream(stream, format!("{}\r\n", stream_key));
 }
 
