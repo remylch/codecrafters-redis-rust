@@ -1,7 +1,7 @@
 use crate::store::{Store, StoreObject, StoredType};
 use std::collections::HashMap;
 use std::env;
-use std::time::{Instant, SystemTime};
+use std::time::{SystemTime, UNIX_EPOCH};
 use crate::stream_id;
 use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimestamp};
 
@@ -23,10 +23,12 @@ impl StreamStoreTrait for Store {
     ) -> Result<StreamId, String> {
         let last_stream_entry = self.data.get(&key);
 
-        println!("XADD called with key: {}, stream_id: {:?}, values: {:?}", key, stream_id, values);
-
         if stream_id.is_only_wildcard() {
-            stream_id.timestamp = StreamTimestamp::Number(Instant::now().elapsed().as_millis() as u64);
+            let timestamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis() as u64;
+            stream_id.timestamp = StreamTimestamp::Number(timestamp);
             stream_id.sequence_id = StreamSequenceId::Number(0);
 
         } else if let Some(entry) = last_stream_entry {
@@ -75,11 +77,7 @@ impl StreamStoreTrait for Store {
             value: values,
         };
 
-        println!("{:?}", obj);
-
         self.data.insert(key.clone(), obj);
         Ok(stream_id.clone())
     }
 }
-
-
