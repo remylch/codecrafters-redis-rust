@@ -18,8 +18,6 @@ impl StreamStoreTrait for Store {
         stream_id: &mut StreamId,
         values: HashMap<String, String>,
     ) -> Result<StreamId, String> {
-        println!("initial stream_id: {:?}", stream_id);
-
         let last_stream_entry = self.data.get(&key);
 
         if let Some(entry) = last_stream_entry {
@@ -50,6 +48,8 @@ impl StreamStoreTrait for Store {
             } else {
                 // current key is not stream
             }
+        } else {
+            stream_id.sequence_id = StreamSequenceId::Number(1);
         }
 
         let values = values
