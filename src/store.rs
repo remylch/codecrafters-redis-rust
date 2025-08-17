@@ -1,5 +1,6 @@
 use std::any::Any;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
+use std::iter::Map;
 use std::ops::Add;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -45,7 +46,12 @@ pub(crate) trait ArrayStoreTrait {
     fn lpop(&mut self, key: String, nb_items: Option<u16>) -> Option<Vec<String>>;
 }
 
+pub(crate) trait StreamStoreTrait {
+    fn xadd(&mut self, key: String, stream_key:String, values: HashMap<String, String>) -> String;
+}
+
 pub(crate) struct StoreObject {
+    id: Option<String>, // Used for stream keys
     value: String,
     expire_at: Option<Instant>,
     stored_type: StoredType,
@@ -76,6 +82,7 @@ impl StoreTrait for Store {
         let creation_date = Instant::now();
 
         let obj = StoreObject {
+            id: None,
             value,
             stored_type: StoredType::String,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp)),
@@ -112,6 +119,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
+                    id: None,
                     stored_type: StoredType::List,
                     value: concatenated_new_values.clone(),
                     expire_at: None,
@@ -139,6 +147,7 @@ impl ArrayStoreTrait for Store {
             self.data.insert(
                 key.clone(),
                 StoreObject {
+                    id: None,
                     stored_type: StoredType::List,
                     value: reversed_values.join(","),
                     expire_at: None,
@@ -223,6 +232,26 @@ impl ArrayStoreTrait for Store {
         } else {
             None
         }
+    }
+}
+
+impl StreamStoreTrait for Store {
+    fn xadd(&mut self, key: String, stream_key: String, values: HashMap<String, String>) -> String {
+        let values = values
+            .iter()
+            .map(|(k, v)| format!("{}:{}", k, v))
+            .collect::<Vec<String>>()
+            .join(",");
+
+        let obj = StoreObject {
+            id: Some(stream_key),
+            expire_at: None,
+            stored_type: StoredType::Stream,
+            value: values,
+        };
+
+        self.data.insert(key.clone(), obj);
+        key
     }
 }
 

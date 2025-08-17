@@ -3,10 +3,13 @@
 mod command;
 mod store;
 
+use std::collections::HashMap;
 use crate::command::Command;
-use crate::store::{ArrayStoreTrait, Store, StoreTrait};
+use crate::store::{ArrayStoreTrait, Store, StoreTrait, StreamStoreTrait};
 use std::fmt::format;
+use std::hash::Hash;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::iter::Map;
 use std::net::{TcpListener, TcpStream};
 use std::ops::{Add, Deref};
 use std::sync::{Arc, Mutex};
@@ -50,6 +53,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "LLEN" => handle_llen_command(&mut stream, command, Arc::clone(&store)),
                     "LPOP" => handle_lpop_command(&mut stream, command, Arc::clone(&store)),
                     "BLPOP" => handle_blpop_command(&mut stream, command, Arc::clone(&store)),
+                    "XADD" => handle_xadd_command(&mut stream, command, Arc::clone(&store)),
                     _ => write_stream(&mut stream, format!("-ERR unknown command '{}'\r\n", command.name)),
                 }
             } else {
@@ -57,6 +61,24 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() < 2 {
+        write_stream(stream, "-ERR wrong number of arguments for 'xadd' command\r\n".to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+    let key_value_pairs: HashMap<String, String> = command.args[1..]
+        .chunks(2)
+        .map(|chunk| (chunk[0].clone(), chunk[1].clone()))
+        .collect();
+
+    let mut store_guard = store.lock().unwrap();
+
+    let stream_key = store_guard.xadd(key.clone(), "0-1".to_string(), key_value_pairs);
+    write_stream(stream, format!("{}\r\n", stream_key));
 }
 
 fn handle_type_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
