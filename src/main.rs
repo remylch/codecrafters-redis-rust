@@ -78,8 +78,8 @@ fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
 
     let mut store_guard = store.lock().unwrap();
 
-    let stream_key = store_guard.xadd(key.clone(), stream_key, key_value_pairs);
-    write_stream(stream, format!("{}\r\n", stream_key));
+    store_guard.xadd(key.clone(), stream_key.clone(), key_value_pairs);
+    write_stream(stream, format!("${}\r\n{}\r\n", stream_key.len(), stream_key));
 }
 
 fn handle_type_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {

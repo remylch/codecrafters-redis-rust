@@ -244,14 +244,14 @@ impl StreamStoreTrait for Store {
             .join(",");
 
         let obj = StoreObject {
-            id: Some(stream_key),
+            id: Some(stream_key.clone()),
             expire_at: None,
             stored_type: StoredType::Stream,
             value: values,
         };
 
         self.data.insert(key.clone(), obj);
-        key
+        stream_key
     }
 }
 
