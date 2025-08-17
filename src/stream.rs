@@ -91,7 +91,7 @@ pub(crate) trait StreamIdVerifier {
             }
 
         } else {
-            return Err("Invalid sequence id format".to_string());
+            Err("Invalid sequence id format".to_string())
         }
     }
 
