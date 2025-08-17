@@ -34,6 +34,7 @@ impl StreamStoreTrait for Store {
 
                     stream_id.sequence_id = next_sequence_id;
 
+                    println!("Next sequence id: {:?}", stream_id.clone());
                 };
 
                 if let Err(result) = self.is_new_stream_id_valid(

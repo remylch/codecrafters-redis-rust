@@ -1,6 +1,6 @@
 use crate::store::Store;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct StreamId {
     pub timestamp: StreamTimestamp,
     pub sequence_id: StreamSequenceId,
