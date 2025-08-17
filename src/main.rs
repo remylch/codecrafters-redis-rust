@@ -2,10 +2,12 @@
 
 mod command;
 mod store;
+mod stream;
+mod array;
 
 use std::collections::HashMap;
 use crate::command::Command;
-use crate::store::{ArrayStoreTrait, Store, StoreTrait, StreamStoreTrait};
+use crate::store::{Store, StoreTrait};
 use std::fmt::format;
 use std::hash::Hash;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -14,7 +16,9 @@ use std::net::{TcpListener, TcpStream};
 use std::ops::{Add, Deref};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use crate::array::ArrayStoreTrait;
+use crate::stream::StreamStoreTrait;
 
 fn main() {
     let store = Arc::new(Mutex::new(Store::new()));
@@ -312,6 +316,10 @@ fn parse_resp_command(buf_reader: &mut BufReader<TcpStream>) -> Option<Command> 
     }
 
     None
+}
+
+fn generate_stream_key(sequence_number: u128) -> String {
+    format!("{}-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis(), sequence_number)
 }
 
 fn write_stream(stream: &mut TcpStream, response: String) {
