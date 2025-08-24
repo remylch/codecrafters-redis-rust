@@ -95,15 +95,18 @@ fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
     );
 
     write_stream(stream, format!("*{}\r\n", result.len()));
+
     result.iter().for_each(|item| {
         let data = item.value.as_stream().unwrap();
-        write_stream(stream, format!("*{}\r\n", data.len()));
+
         data.iter().for_each(|stream_object| {
+            write_stream(stream, "*2\r\n".to_string());
             let stream_id = stream_object.clone().stream_id;
+
             write_stream(stream, format!("${}\r\n{}\r\n", stream_id.to_string().len(), stream_id.to_string()));
 
-            write_stream(stream, format!("*{}\r\n", stream_object.fields.len()));
-
+            // Key value pair length
+            write_stream(stream, format!("*{}\r\n", stream_object.fields.len() * 2));
             stream_object.fields.iter().for_each(|field| {
                 write_stream(stream, format!("${}\r\n{}\r\n", field.0.len(), field.0));
                 write_stream(stream, format!("${}\r\n{}\r\n", field.1.len(), field.1));
