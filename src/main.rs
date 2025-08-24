@@ -8,7 +8,7 @@ mod stream_id;
 
 use std::collections::HashMap;
 use crate::command::Command;
-use crate::store::{Store, StoreTrait};
+use crate::store::{Store, StoreTrait, StoredValue};
 use std::fmt::format;
 use std::hash::Hash;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -20,7 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::array::ArrayStoreTrait;
 use crate::stream::{ StreamStoreTrait};
-use crate::stream_id::StreamId;
+use crate::stream_id::{StreamId, StreamTimestamp};
 
 fn main() {
     let store = Arc::new(Mutex::new(Store::new()));
@@ -60,6 +60,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "LPOP" => handle_lpop_command(&mut stream, command, Arc::clone(&store)),
                     "BLPOP" => handle_blpop_command(&mut stream, command, Arc::clone(&store)),
                     "XADD" => handle_xadd_command(&mut stream, command, Arc::clone(&store)),
+                    "XRANGE" => handle_xrange_command(&mut stream, command, Arc::clone(&store)),
                     _ => write_stream(&mut stream, format!("-ERR unknown command '{}'\r\n", command.name)),
                 }
             } else {
@@ -67,6 +68,48 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    if command.args.len() == 3 {
+        write_stream(stream, "-ERR wrong number of arguments for 'xrange' command\r\n".to_string());
+        return;
+    }
+
+    let key = command.args[0].clone();
+
+    let start_timestamp_result = command.args[1].clone().parse::<u64>();
+    let end_timestamp_result = command.args[2].clone().parse::<u64>();
+
+    if start_timestamp_result.is_err() || end_timestamp_result.is_err() {
+        write_stream(stream, format!("-{}\r\n", start_timestamp_result.err().unwrap_or_else(|| end_timestamp_result.err().unwrap())));
+        return;
+    }
+
+    let start = StreamTimestamp::Number(start_timestamp_result.unwrap());
+    let end = StreamTimestamp::Number(end_timestamp_result.unwrap());
+
+    let store_guard = store.lock().unwrap();
+
+    let result = store_guard.xrange(key, start, end);
+
+    write_stream(stream, format!("*{}\r\n", result.len()));
+    result.iter().for_each(|item| {
+        let data = item.value.as_stream().unwrap();
+        write_stream(stream, format!("*{}\r\n", data.len()));
+        data.iter().for_each(|stream_object| {
+            let stream_id = stream_object.clone().stream_id;
+            write_stream(stream, format!("${}\r\n{}\r\n", stream_id.to_string().len(), stream_id.to_string()));
+
+            write_stream(stream, format!("*{}\r\n", stream_object.fields.len()));
+
+            stream_object.fields.iter().for_each(|field| {
+                write_stream(stream, format!("${}\r\n{}\r\n", field.0.len(), field.0));
+                write_stream(stream, format!("${}\r\n{}\r\n", field.1.len(), field.1));
+            });
+        })
+    })
+
 }
 
 fn handle_xadd_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
@@ -111,7 +154,7 @@ fn handle_type_command(stream: &mut TcpStream, command: Command, store: Arc<Mute
     let mut store_guard = store.lock().unwrap();
 
     let stored_type = store_guard.get_type(key);
-    write_stream(stream, format!("+{}\r\n", stored_type.clone().value()));
+    write_stream(stream, format!("+{}\r\n", stored_type));
 }
 
 fn handle_blpop_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
@@ -256,7 +299,16 @@ fn handle_get_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex
 
     match store_guard.get(key) {
         None => write_stream(stream, "$-1\r\n".to_string()),
-        Some(value) => write_stream(stream, format!("${}\r\n{}\r\n", value.len(), value)),
+        Some(value) => {
+            match value {
+                StoredValue::String(v) =>        write_stream(stream, format!("${}\r\n{}\r\n", v.len(), v)),
+                _ => {
+                    let response = "-WRONGTYPE Operation against a key holding the wrong kind of value\r\n";
+                    write_stream(stream, response.to_string());
+                    return;
+                }
+            }
+        },
     }
 }
 
@@ -279,7 +331,7 @@ fn handle_set_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex
 
     let mut store_guard = store.lock().unwrap();
 
-    store_guard.set(key, value, expiry);
+    store_guard.set(key, StoredValue::String(value), expiry);
     write_stream(stream, "+OK\r\n".to_string());
 }
 

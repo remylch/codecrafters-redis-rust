@@ -1,5 +1,6 @@
 use std::any::Any;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::hash::Hash;
 use std::iter::Map;
 use std::ops::Add;
 use std::sync::{Arc, Mutex};
@@ -8,54 +9,80 @@ use std::thread::current;
 use std::time::{Duration, Instant};
 use crate::stream_id::StreamId;
 
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum StoredType {
-    String,
+#[derive(Debug, Clone)]
+pub(crate) enum StoredValue {
+    String(String),
+    Stream(Vec<StreamObject>),
     List,
     Set,
     ZSet,
     Hash,
-    Stream,
     None,
 }
 
-impl StoredType {
-    pub fn value(&self) -> &str {
+impl StoredValue {
+    pub fn string_type(&self) -> String {
         match self {
-            StoredType::String => "string",
-            StoredType::List => "list",
-            StoredType::Set => "set",
-            StoredType::ZSet => "zset",
-            StoredType::Hash => "hash",
-            StoredType::Stream => "stream",
-            StoredType::None => "none",
+            StoredValue::String(_) => "string".to_string(),
+            StoredValue::Stream(_) => "stream".to_string(),
+            StoredValue::List => "list".to_string(),
+            StoredValue::Set => "set".to_string(),
+            StoredValue::ZSet => "zset".to_string(),
+            StoredValue::Hash => "hash".to_string(),
+            StoredValue::None => "none".to_string(),
+        }
+    }
+
+    pub fn as_stream(&self) -> Option<&Vec<StreamObject>> {
+        match self {
+            StoredValue::Stream(entries) => Some(entries),
+            _ => None,
+        }
+    }
+
+    pub fn as_stream_mut(&mut self) -> Option<&mut Vec<StreamObject>> {
+        match self {
+            StoredValue::Stream(entries) => Some(entries),
+            _ => None,
         }
     }
 }
 
 pub(crate) trait StoreTrait {
-    fn set(&mut self, key: String, value: String, expiry: Option<u64>);
-    fn get(&mut self, key: String) -> Option<String>;
-    fn get_type(&mut self, key: String) -> StoredType;
+    fn set(&mut self, key: String, value: StoredValue, expiry: Option<u64>);
+    fn get(&mut self, key: String) -> Option<StoredValue>;
+    fn get_type(&mut self, key: String) -> String;
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct StoreObject {
-    pub(super) stream_id: Option<StreamId>,
-    pub(super) value: String,
+    pub(super) value: StoredValue,
     pub(super) expire_at: Option<Instant>,
-    pub(super) stored_type: StoredType,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct StreamObject {
+    pub(super) stream_id: StreamId,
+    pub(super) fields: HashMap<String, String>,
 }
 
 pub(crate) struct Store {
-    pub(super) data: std::collections::HashMap<String, StoreObject>,
+    pub(super) data: HashMap<String, StoreObject>,
 }
 
 impl Store {
     pub fn new() -> Store {
         Store {
-            data: std::collections::HashMap::new(),
+            data: HashMap::new(),
         }
+    }
+
+    pub fn get_value(&self, key: &str) -> Option<&StoredValue> {
+        self.data.get(key).map(|obj| &obj.value)
+    }
+
+    pub fn get_value_mut(&mut self, key: &str) -> Option<&mut StoredValue> {
+        self.data.get_mut(key).map(|obj| &mut obj.value)
     }
 
     pub fn cleanup_expired(&mut self) {
@@ -68,30 +95,28 @@ impl Store {
 }
 
 impl StoreTrait for Store {
-    fn set(&mut self, key: String, value: String, expiry: Option<u64>) {
+    fn set(&mut self, key: String, value: StoredValue, expiry: Option<u64>) {
         let creation_date = Instant::now();
 
         let obj = StoreObject {
-            stream_id: None,
             value,
-            stored_type: StoredType::String,
             expire_at: expiry.map(|exp| creation_date + Duration::from_millis(exp)),
         };
 
         self.data.insert(key, obj);
     }
 
-    fn get(&mut self, key: String) -> Option<String> {
+    fn get(&mut self, key: String) -> Option<StoredValue> {
         match self.data.get(&key) {
-            None => None,
             Some(obj) => Some(obj.value.clone()),
+            None => None,
         }
     }
 
-    fn get_type(&mut self, key: String) -> StoredType {
+    fn get_type(&mut self, key: String) -> String {
         match self.data.get(&key) {
-            None => StoredType::None,
-            Some(obj) => obj.stored_type.clone(),
+            Some(obj) => obj.value.string_type(),
+            None => StoredValue::None.string_type(),
         }
     }
 }

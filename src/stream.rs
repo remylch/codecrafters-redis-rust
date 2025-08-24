@@ -1,9 +1,9 @@
-use crate::store::{Store, StoreObject, StoredType};
+use crate::store::{Store, StoreObject, StoredValue, StreamObject};
+use crate::stream_id;
+use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimestamp};
 use std::collections::HashMap;
 use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
-use crate::stream_id;
-use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimestamp};
 
 pub(crate) trait StreamStoreTrait {
     fn xadd(
@@ -12,6 +12,8 @@ pub(crate) trait StreamStoreTrait {
         stream_key: &mut StreamId,
         values: HashMap<String, String>,
     ) -> Result<StreamId, String>;
+
+    fn xrange(&self, key: String, start: StreamTimestamp, end: StreamTimestamp) -> Vec<StoreObject>;
 }
 
 impl StreamStoreTrait for Store {
@@ -21,8 +23,6 @@ impl StreamStoreTrait for Store {
         stream_id: &mut StreamId,
         values: HashMap<String, String>,
     ) -> Result<StreamId, String> {
-        let last_stream_entry = self.data.get(&key);
-
         if stream_id.is_only_wildcard() {
             let timestamp = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -30,54 +30,120 @@ impl StreamStoreTrait for Store {
                 .as_millis() as u64;
             stream_id.timestamp = StreamTimestamp::Number(timestamp);
             stream_id.sequence_id = StreamSequenceId::Number(0);
-
-        } else if let Some(entry) = last_stream_entry {
-            if entry.stored_type == StoredType::Stream {
-
-                if stream_id.has_sequence_wildcard() {
-
-                    stream_id.sequence_id = match entry.clone().stream_id.unwrap().sequence_id {
-                        StreamSequenceId::Number(num) => {
-                            if stream_id.timestamp != entry.clone().stream_id.unwrap().timestamp {
-                                StreamSequenceId::Number(0)
-                            } else {
-                                StreamSequenceId::Number(num + 1)
-                            }
-                        },
-                        StreamSequenceId::Wildcard => StreamSequenceId::Number(0) //This case will not happen as we insert as number
-                    };
-
-                };
-
-                if let Err(result) = self.is_new_stream_id_valid(
-                    "XADD".to_string(),
-                    entry.clone().stream_id.unwrap(),
-                    stream_id.clone(),
-                ) {
-                    return Err(result);
-                }
-
-            } else {
-                Err("XADD command failed: The key already exists but is not a stream".to_string())?;
-            }
-        } else {
-            stream_id.sequence_id = StreamSequenceId::Number(1);
         }
 
-        let values = values
-            .iter()
-            .map(|(k, v)| format!("{}:{}", k, v))
-            .collect::<Vec<String>>()
-            .join(",");
-
-        let obj = StoreObject {
-            stream_id: Some(stream_id.clone()),
-            expire_at: None,
-            stored_type: StoredType::Stream,
-            value: values,
+        let last_stream_id = if let Some(stored_value) = self.get_value(&key) {
+            match stored_value {
+                StoredValue::Stream(stream_entries) => stream_entries
+                    .last()
+                    .and_then(|entry| Some(entry.clone().stream_id)),
+                _ => {
+                    return Err(
+                        "WRONGTYPE Operation against a key holding the wrong kind of value"
+                            .to_string(),
+                    );
+                }
+            }
+        } else {
+            None
         };
 
-        self.data.insert(key.clone(), obj);
+        if let Some(last_id) = &last_stream_id {
+            if stream_id.has_sequence_wildcard() {
+                stream_id.sequence_id = match last_id.sequence_id {
+                    StreamSequenceId::Number(num) => {
+                        if stream_id.timestamp != last_id.timestamp {
+                            StreamSequenceId::Number(0)
+                        } else {
+                            StreamSequenceId::Number(num + 1)
+                        }
+                    }
+                    StreamSequenceId::Wildcard => StreamSequenceId::Number(0),
+                };
+            }
+
+            if let Err(result) =
+                self.is_new_stream_id_valid("XADD".to_string(), last_id.clone(), stream_id.clone())
+            {
+                return Err(result);
+            }
+        } else {
+            let dummy_prev = StreamId {
+                timestamp: StreamTimestamp::Number(0),
+                sequence_id: StreamSequenceId::Number(0),
+            };
+
+            if stream_id.has_sequence_wildcard() {
+                stream_id.sequence_id = if stream_id.timestamp == StreamTimestamp::Number(0) {
+                    StreamSequenceId::Number(1) // 0-0 not allowed, so use 0-1
+                } else {
+                    StreamSequenceId::Number(0)
+                };
+            }
+
+            if let Err(result) =
+                self.is_new_stream_id_valid("XADD".to_string(), dummy_prev, stream_id.clone())
+            {
+                return Err(result);
+            }
+        }
+
+        // Now add the entry - use mutable borrow here
+        if let Some(stored_value) = self.get_value_mut(&key) {
+            match stored_value {
+                StoredValue::Stream(stream_entries) => {
+                    stream_entries.push(StreamObject {
+                        stream_id: stream_id.clone(),
+                        fields: values,
+                    });
+                }
+                _ => {
+                    return Err(
+                        "WRONGTYPE Operation against a key holding the wrong kind of value"
+                            .to_string(),
+                    );
+                }
+            }
+        } else {
+            // Create new stream using direct data insertion
+            let obj = StoreObject {
+                value: StoredValue::Stream(vec![StreamObject {
+                    stream_id: stream_id.clone(),
+                    fields: values,
+                }]),
+                expire_at: None,
+            };
+            self.data.insert(key, obj);
+        }
+
         Ok(stream_id.clone())
+    }
+
+    fn xrange(&self, key: String, start: StreamTimestamp, end: StreamTimestamp) -> Vec<StoreObject> {
+        let mut result = Vec::new();
+
+        if let Some(stored_value) = self.get_value(&key) {
+            match stored_value {
+                StoredValue::Stream(entries) => {
+
+                    for entry in entries {
+                        let stream_id = &entry.stream_id;
+
+                        if start <= stream_id.timestamp && stream_id.timestamp <= end {
+                            let obj = StoreObject {
+                                value: StoredValue::Stream(vec![entry.clone()]),
+                                expire_at: None,
+                            };
+                            result.push(obj);
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        result
     }
 }

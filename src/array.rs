@@ -1,4 +1,4 @@
-use crate::store::{Store, StoreObject, StoredType};
+use crate::store::{Store, StoreObject, StoredValue};
 
 pub(crate) trait ArrayStoreTrait {
     fn rpush(&mut self, key: String, values: Vec<String>) -> u32;
@@ -22,7 +22,7 @@ impl ArrayStoreTrait for Store {
                 key.clone(),
                 StoreObject {
                     stream_id: None,
-                    stored_type: StoredType::List,
+                    stored_type: StoredValue::List,
                     value: concatenated_new_values.clone(),
                     expire_at: None,
                 },
@@ -50,7 +50,7 @@ impl ArrayStoreTrait for Store {
                 key.clone(),
                 StoreObject {
                     stream_id: None,
-                    stored_type: StoredType::List,
+                    stored_type: StoredValue::List,
                     value: reversed_values.join(","),
                     expire_at: None,
                 },
