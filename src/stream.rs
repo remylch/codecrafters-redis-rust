@@ -144,6 +144,8 @@ impl StreamStoreTrait for Store {
             }
         }
 
+        println!("result : {:?}", result);
+
         result
     }
 }

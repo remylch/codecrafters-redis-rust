@@ -91,6 +91,8 @@ fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
 
     let store_guard = store.lock().unwrap();
 
+    println!("xrange {} {:?} {:?}", key, start.clone(), end.clone());
+
     let result = store_guard.xrange(key, start, end);
 
     write_stream(stream, format!("*{}\r\n", result.len()));
