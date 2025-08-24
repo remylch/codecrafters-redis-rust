@@ -4,6 +4,7 @@ use crate::stream_id::{StreamId, StreamIdVerifier, StreamSequenceId, StreamTimes
 use std::collections::HashMap;
 use std::env;
 use std::time::{SystemTime, UNIX_EPOCH};
+use crate::xrange_arg::XRangeArg;
 
 pub(crate) trait StreamStoreTrait {
     fn xadd(
@@ -13,7 +14,7 @@ pub(crate) trait StreamStoreTrait {
         values: HashMap<String, String>,
     ) -> Result<StreamId, String>;
 
-    fn xrange(&self, key: String, start: StreamId, end: StreamId) -> Vec<StoreObject>;
+    fn xrange(&self, key: String, start: XRangeArg, end: XRangeArg) -> Vec<StoreObject>;
 }
 
 impl StreamStoreTrait for Store {
@@ -119,7 +120,7 @@ impl StreamStoreTrait for Store {
         Ok(stream_id.clone())
     }
 
-    fn xrange(&self, key: String, start: StreamId, end: StreamId) -> Vec<StoreObject> {
+    fn xrange(&self, key: String, start: XRangeArg, end: XRangeArg) -> Vec<StoreObject> {
         let mut result = Vec::new();
 
         if let Some(stored_value) = self.get_value(&key) {
@@ -129,7 +130,11 @@ impl StreamStoreTrait for Store {
                     for entry in entries {
                         let stream_id = &entry.stream_id;
 
-                        if stream_id.timestamp >= start.timestamp && stream_id.timestamp <= end.timestamp {
+                        let start_stream_id = start.to_stream_id();
+                        let end_stream_id = end.to_stream_id();
+
+                        if stream_id.timestamp >= start_stream_id.clone().unwrap().timestamp &&
+                            stream_id.timestamp <= end_stream_id.clone().unwrap().timestamp {
 
                             match stream_id.sequence_id {
                                 StreamSequenceId::Wildcard => {
@@ -141,12 +146,12 @@ impl StreamStoreTrait for Store {
                                     continue;
                                 },
                                 StreamSequenceId::Number(sequence_id) => {
-                                    let start_seq = match start.sequence_id {
+                                    let start_seq = match start_stream_id.unwrap().sequence_id {
                                         StreamSequenceId::Wildcard => 0,
                                         StreamSequenceId::Number(num) => num,
                                     };
 
-                                    let end_seq = match end.sequence_id {
+                                    let end_seq = match end_stream_id.unwrap().sequence_id {
                                         StreamSequenceId::Wildcard => u128::MAX,
                                         StreamSequenceId::Number(num) => num,
                                     };
@@ -173,7 +178,7 @@ impl StreamStoreTrait for Store {
                 _ => {}
             }
         }
-        
+
         result
     }
 }

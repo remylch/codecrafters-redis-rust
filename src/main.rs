@@ -5,6 +5,8 @@ mod store;
 mod stream;
 mod array;
 mod stream_id;
+mod operator;
+mod xrange_arg;
 
 use std::collections::HashMap;
 use crate::command::Command;
@@ -19,8 +21,10 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::array::ArrayStoreTrait;
+use crate::operator::Operator;
 use crate::stream::{ StreamStoreTrait};
 use crate::stream_id::{StreamId, StreamTimestamp};
+use crate::xrange_arg::XRangeArg;
 
 fn main() {
     let store = Arc::new(Mutex::new(Store::new()));
@@ -77,9 +81,11 @@ fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
     }
 
     let key = command.args[0].clone();
+    let first_arg = command.args[1].clone();
+    let second_arg = command.args[2].clone();
 
-    let start_timestamp_result = StreamId::new(command.args[1].clone(), "XRANGE".to_string());
-    let end_timestamp_result = StreamId::new(command.args[2].clone(), "XRANGE".to_string());
+    let start_timestamp_result = XRangeArg::new(first_arg);
+    let end_timestamp_result =  XRangeArg::new(second_arg);
 
     if start_timestamp_result.is_err() || end_timestamp_result.is_err() {
         write_stream(stream, format!("-{}\r\n", start_timestamp_result.err().unwrap_or_else(|| end_timestamp_result.err().unwrap())));
