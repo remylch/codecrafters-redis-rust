@@ -30,12 +30,12 @@ impl XRangeArg {
             XRangeArg::StreamId(stream_id) => Some(stream_id.clone()),
             XRangeArg::Operator(operator) => match operator.symbol {
                 '-' => Some(StreamId {
-                    timestamp: StreamTimestamp::Wildcard,
-                    sequence_id: StreamSequenceId::Wildcard,
+                    timestamp: StreamTimestamp::Number(0),
+                    sequence_id: StreamSequenceId::Number(0),
                 }),
                 '+' => Some(StreamId {
-                    timestamp: StreamTimestamp::Wildcard,
-                    sequence_id: StreamSequenceId::Wildcard,
+                    timestamp: StreamTimestamp::Number(u64::MAX),
+                    sequence_id: StreamSequenceId::Number(u128::MAX),
                 }),
                 _ => None,
             },
