@@ -71,7 +71,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
 }
 
 fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
-    if command.args.len() <= 3 {
+    if command.args.len() < 3 {
         write_stream(stream, "-ERR wrong number of arguments for 'xrange' command\r\n".to_string());
         return;
     }
