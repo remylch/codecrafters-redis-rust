@@ -55,13 +55,15 @@ impl ArrayStoreTrait for Store {
                 }
             }
         } else {
-            let mut reversed_values = values.clone();
-            reversed_values.reverse();
+            let mut new_list = Vec::new();
+            for value in values.iter().rev() {
+                new_list.push(value.clone());
+            }
 
             self.data.insert(
                 key,
                 StoreObject {
-                    value: StoredValue::List(reversed_values),
+                    value: StoredValue::List(new_list),
                     expire_at: None,
                 },
             );
