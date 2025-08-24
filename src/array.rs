@@ -59,7 +59,7 @@ impl ArrayStoreTrait for Store {
             reversed_values.reverse();
 
             self.data.insert(
-                key.clone(),
+                key,
                 StoreObject {
                     value: StoredValue::List(reversed_values),
                     expire_at: None,
@@ -98,10 +98,7 @@ impl ArrayStoreTrait for Store {
                         return Vec::new();
                     };
 
-                    list_items[start_idx..=end_idx]
-                        .iter()
-                        .map(|s| s.to_string())
-                        .collect()
+                    list_items[start_idx..=end_idx].to_vec()
                 },
                 _ => Vec::new(), // wrong type
             }
