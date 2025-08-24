@@ -71,7 +71,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
 }
 
 fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
-    if command.args.len() == 3 {
+    if command.args.len() <= 3 {
         write_stream(stream, "-ERR wrong number of arguments for 'xrange' command\r\n".to_string());
         return;
     }
@@ -80,6 +80,9 @@ fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
 
     let start_timestamp_result = command.args[1].clone().parse::<u64>();
     let end_timestamp_result = command.args[2].clone().parse::<u64>();
+
+    println!("start_timestamp_result: {:?}", start_timestamp_result);
+    println!("end_timestamp_result: {:?}", end_timestamp_result);
 
     if start_timestamp_result.is_err() || end_timestamp_result.is_err() {
         write_stream(stream, format!("-{}\r\n", start_timestamp_result.err().unwrap_or_else(|| end_timestamp_result.err().unwrap())));
