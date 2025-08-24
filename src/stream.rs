@@ -129,7 +129,10 @@ impl StreamStoreTrait for Store {
                     for entry in entries {
                         let stream_id = &entry.stream_id;
 
-                        if start.timestamp <= stream_id.timestamp && stream_id.timestamp <= end.timestamp {
+                        if stream_id.timestamp >= stream_id.timestamp && stream_id.timestamp <= end.timestamp {
+
+                            println!("Comparing stream_id: {:?} with start: {:?} and end: {:?}", stream_id, start, end);
+
                             let obj = StoreObject {
                                 value: StoredValue::Stream(vec![entry.clone()]),
                                 expire_at: None,
