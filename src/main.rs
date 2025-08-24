@@ -78,25 +78,21 @@ fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mu
 
     let key = command.args[0].clone();
 
-    let start_timestamp_result = command.args[1].clone().parse::<u64>();
-    let end_timestamp_result = command.args[2].clone().parse::<u64>();
-
-    println!("start_timestamp_result: {:?}", start_timestamp_result);
-    println!("end_timestamp_result: {:?}", end_timestamp_result);
+    let start_timestamp_result = StreamId::new(command.args[1].clone(), "XRANGE".to_string());
+    let end_timestamp_result = StreamId::new(command.args[2].clone(), "XRANGE".to_string());
 
     if start_timestamp_result.is_err() || end_timestamp_result.is_err() {
         write_stream(stream, format!("-{}\r\n", start_timestamp_result.err().unwrap_or_else(|| end_timestamp_result.err().unwrap())));
         return;
     }
 
-    let start = StreamTimestamp::Number(start_timestamp_result.unwrap());
-    let end = StreamTimestamp::Number(end_timestamp_result.unwrap());
-
     let store_guard = store.lock().unwrap();
 
-    println!("xrange {} {:?} {:?}", key, start.clone(), end.clone());
-
-    let result = store_guard.xrange(key, start, end);
+    let result = store_guard.xrange(
+        key,
+        start_timestamp_result.unwrap(),
+        end_timestamp_result.unwrap()
+    );
 
     write_stream(stream, format!("*{}\r\n", result.len()));
     result.iter().for_each(|item| {

@@ -13,7 +13,7 @@ pub(crate) trait StreamStoreTrait {
         values: HashMap<String, String>,
     ) -> Result<StreamId, String>;
 
-    fn xrange(&self, key: String, start: StreamTimestamp, end: StreamTimestamp) -> Vec<StoreObject>;
+    fn xrange(&self, key: String, start: StreamId, end: StreamId) -> Vec<StoreObject>;
 }
 
 impl StreamStoreTrait for Store {
@@ -119,7 +119,7 @@ impl StreamStoreTrait for Store {
         Ok(stream_id.clone())
     }
 
-    fn xrange(&self, key: String, start: StreamTimestamp, end: StreamTimestamp) -> Vec<StoreObject> {
+    fn xrange(&self, key: String, start: StreamId, end: StreamId) -> Vec<StoreObject> {
         let mut result = Vec::new();
 
         if let Some(stored_value) = self.get_value(&key) {
@@ -129,7 +129,7 @@ impl StreamStoreTrait for Store {
                     for entry in entries {
                         let stream_id = &entry.stream_id;
 
-                        if start <= stream_id.timestamp && stream_id.timestamp <= end {
+                        if start.timestamp <= stream_id.timestamp && stream_id.timestamp <= end.timestamp {
                             let obj = StoreObject {
                                 value: StoredValue::Stream(vec![entry.clone()]),
                                 expire_at: None,
