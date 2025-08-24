@@ -129,15 +129,42 @@ impl StreamStoreTrait for Store {
                     for entry in entries {
                         let stream_id = &entry.stream_id;
 
-                        if stream_id.timestamp >= stream_id.timestamp && stream_id.timestamp <= end.timestamp {
+                        if stream_id.timestamp >= start.timestamp && stream_id.timestamp <= end.timestamp {
 
-                            println!("Comparing stream_id: {:?} with start: {:?} and end: {:?}", stream_id, start, end);
+                            match stream_id.sequence_id {
+                                StreamSequenceId::Wildcard => {
+                                    let obj = StoreObject {
+                                        value: StoredValue::Stream(vec![entry.clone()]),
+                                        expire_at: None,
+                                    };
+                                    result.push(obj);
+                                    continue;
+                                },
+                                StreamSequenceId::Number(sequence_id) => {
+                                    let start_seq = match start.sequence_id {
+                                        StreamSequenceId::Wildcard => 0,
+                                        StreamSequenceId::Number(num) => num,
+                                    };
 
-                            let obj = StoreObject {
-                                value: StoredValue::Stream(vec![entry.clone()]),
-                                expire_at: None,
-                            };
-                            result.push(obj);
+                                    let end_seq = match end.sequence_id {
+                                        StreamSequenceId::Wildcard => u128::MAX,
+                                        StreamSequenceId::Number(num) => num,
+                                    };
+
+                                    if sequence_id >= start_seq && sequence_id <= end_seq {
+
+                                        let obj = StoreObject {
+                                            value: StoredValue::Stream(vec![entry.clone()]),
+                                            expire_at: None,
+                                        };
+                                        result.push(obj);
+
+                                    } else {
+                                        continue;
+                                    }
+                                }
+                            }
+
                         } else {
                             break;
                         }
@@ -146,9 +173,7 @@ impl StreamStoreTrait for Store {
                 _ => {}
             }
         }
-
-        println!("result : {:?}", result);
-
+        
         result
     }
 }
