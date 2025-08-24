@@ -13,7 +13,7 @@ use crate::stream_id::StreamId;
 pub(crate) enum StoredValue {
     String(String),
     Stream(Vec<StreamObject>),
-    List,
+    List(Vec<String>),
     Set,
     ZSet,
     Hash,
@@ -25,7 +25,7 @@ impl StoredValue {
         match self {
             StoredValue::String(_) => "string".to_string(),
             StoredValue::Stream(_) => "stream".to_string(),
-            StoredValue::List => "list".to_string(),
+            StoredValue::List(_) => "list".to_string(),
             StoredValue::Set => "set".to_string(),
             StoredValue::ZSet => "zset".to_string(),
             StoredValue::Hash => "hash".to_string(),
