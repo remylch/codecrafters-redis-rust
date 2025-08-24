@@ -46,7 +46,7 @@ impl ArrayStoreTrait for Store {
                 StoredValue::List(list_items) => {
                     count += list_items.len() as u32;
 
-                    for value in values.iter().rev() {
+                    for value in values.iter() {
                         list_items.insert(0, value.clone());
                     }
                 },
