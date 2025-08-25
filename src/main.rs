@@ -65,6 +65,7 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
                     "BLPOP" => handle_blpop_command(&mut stream, command, Arc::clone(&store)),
                     "XADD" => handle_xadd_command(&mut stream, command, Arc::clone(&store)),
                     "XRANGE" => handle_xrange_command(&mut stream, command, Arc::clone(&store)),
+                    "XREAD" => handle_xread_command(&mut stream, command, Arc::clone(&store)),
                     _ => write_stream(&mut stream, format!("-ERR unknown command '{}'\r\n", command.name)),
                 }
             } else {
@@ -72,6 +73,10 @@ fn handle_connection(mut stream: TcpStream, store: Arc<Mutex<Store>>) {
             }
         }
     });
+}
+
+fn handle_xread_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
+    write_stream(stream, "-ERR xread command not implemented yet\r\n".to_string());
 }
 
 fn handle_xrange_command(stream: &mut TcpStream, command: Command, store: Arc<Mutex<Store>>) {
